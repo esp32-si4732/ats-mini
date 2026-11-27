@@ -72,6 +72,17 @@ inline bool unsignedNumber(ByteSpan s, uint32_t& out, uint32_t limit = UINT32_MA
   return true;
 }
 
+inline bool signedNumber(ByteSpan s, int32_t& out) {
+  const bool negative = s.size != 0 && s.data[0] == '-';
+  if (s.size != 0 && (negative || s.data[0] == '+')) s = drop(s, 1);
+  uint32_t value;
+  if (!unsignedNumber(s, value, negative ? uint32_t(INT32_MAX) + 1 : INT32_MAX)) return false;
+  if (!negative) out = int32_t(value);
+  else if (value == uint32_t(INT32_MAX) + 1) out = INT32_MIN;
+  else out = -int32_t(value);
+  return true;
+}
+
 inline bool hexNumber(ByteSpan s, uint32_t& out) {
   if (s.size == 0 || s.size > 8) return false;
   uint32_t value = 0;

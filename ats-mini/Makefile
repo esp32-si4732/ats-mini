@@ -19,17 +19,17 @@ OPTIONS = \
 	--warnings all
 
 HEADERS = \
-	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h \
+	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h ParserFmDx.h \
 	Common.h Themes.h Menu.h Memories.h Storage.h Display.h Rotary.h \
-	Utils.h Button.h EIBI.h Remote.h RemoteAdhoc.h RemoteKenwood.h Screenshot.h UsbMode.h BleMode.h TcpMode.h BlePeripheral.h \
+	Utils.h Button.h EIBI.h Remote.h RemoteAdhoc.h RemoteKenwood.h RemoteFmDx.h Screenshot.h UsbMode.h BleMode.h TcpMode.h BlePeripheral.h \
 	BleUartPeripheral.h BleCentral.h BleHidCentral.h \
 	SI4735-fixed.h patch_init.h PatchParser.h Patches.h Splash.h Ota.h Web.h \
 	$(wildcard Page*.h)
 
 SRC = \
-	Parser.cpp ParserAdhoc.cpp ParserKenwood.cpp \
+	Parser.cpp ParserAdhoc.cpp ParserKenwood.cpp ParserFmDx.cpp \
 	$(INO) Utils.cpp Rotary.cpp Button.cpp Draw.cpp Menu.cpp Memories.cpp \
-	Station.cpp Battery.cpp Storage.cpp Themes.cpp Remote.cpp RemoteAdhoc.cpp RemoteKenwood.cpp Screenshot.cpp UsbMode.cpp \
+	Station.cpp Battery.cpp Storage.cpp Themes.cpp Remote.cpp RemoteAdhoc.cpp RemoteKenwood.cpp RemoteFmDx.cpp Screenshot.cpp UsbMode.cpp \
 	Network.cpp Web.cpp Patches.cpp Ota.cpp Splash.cpp EIBI.cpp Scan.cpp About.cpp BleMode.cpp TcpMode.cpp \
 	BlePeripheral.cpp BleUartPeripheral.cpp \
 	BleCentral.cpp BleHidCentral.cpp \
@@ -68,9 +68,14 @@ build/TestParserKenwood: tests/TestParserKenwood.cpp ParserKenwood.cpp ParserKen
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestParserKenwood.cpp ParserKenwood.cpp Parser.cpp $(LDFLAGS) -o $@
 
-test: build/TestParser build/TestParserAdhoc build/TestParserKenwood
+build/TestParserFmDx: tests/TestParserFmDx.cpp ParserFmDx.cpp ParserFmDx.h Parser.cpp Parser.h ParserTypes.h ParserUtils.h
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestParserFmDx.cpp ParserFmDx.cpp Parser.cpp $(LDFLAGS) -o $@
+
+test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx
 	./build/TestParser
 	./build/TestParserAdhoc
 	./build/TestParserKenwood
+	./build/TestParserFmDx
 
 .PHONY: all help build upload clean test

@@ -4,6 +4,7 @@
 #include "Menu.h"
 #include "Memories.h"
 #include "EIBI.h"
+#include "Remote.h"
 
 // CB frequency range in Hz
 #define MIN_CB_FREQUENCY 26060000
@@ -231,6 +232,8 @@ bool checkRds()
     uint8_t count = rx.getNumRdsFifoUsed();
     // Empty responses may retain event flags and stale A/B blocks.
     if(!count) break;
+
+    remotePublishRds(rx.getRdsRawGroup());
 
     needRedraw |= (mode & RDS_PS) && showStationName(rx.getRdsStationName());
     needRedraw |= (mode & RDS_RT) && showRadioText(rx.getRdsVersionCode()? rx.getRdsText2B() : rx.getRdsText2A());

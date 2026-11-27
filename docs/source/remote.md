@@ -5,7 +5,7 @@ Remote control has two parts:
 * **Transport** - the connection used to reach the receiver.
 * **Protocol** - the set of commands or button events carried over that connection.
 
-The receiver currently supports three transports: **USB Serial**, **TCP over Wi-Fi**, and **Bluetooth Low Energy**. Available protocols are **Ad hoc**, **Kenwood CAT**, and **Bluetooth HID**.
+The receiver currently supports three transports: **USB Serial**, **TCP over Wi-Fi**, and **Bluetooth Low Energy**. Available protocols are **Ad hoc**, **Kenwood CAT**, **FM-DX**, and **Bluetooth HID**.
 
 ## Transports
 
@@ -34,7 +34,7 @@ Keystrokes are sent immediately, without pressing Enter. Press **Ctrl+]** to exi
 
 In PuTTY, use the **Raw** connection type with the same host and port, and set **Terminal -> Local line editing -> Force off** to send each keystroke immediately.
 
-Switching TCP Port to Off, stopping Wi-Fi, or entering CPU Sleep closes the connection. After Wi-Fi resumes, reconnect to the receiver. TCP control has no authentication or encryption and is intended for trusted networks.
+Switching TCP Port to Off, stopping Wi-Fi, or entering CPU Sleep closes the connection. After Wi-Fi resumes, reconnect to the receiver. Ad hoc and CAT TCP control have no authentication. FM-DX uses password authentication as described below. TCP control is unencrypted and intended for trusted networks.
 
 ### Bluetooth LE
 
@@ -42,6 +42,7 @@ Enable `Settings -> Bluetooth` to use Bluetooth LE in one of these modes:
 
 * **Ad hoc** - uses the same remote-control protocol as USB Serial, but over BLE.
 * **CAT TS-480** - uses Kenwood CAT over the same BLE serial service as Ad hoc.
+* **FM-DX** - controls the receiver and reports signal strength and RDS over BLE serial.
 * **HID** - lets the receiver connect to supported Bluetooth remotes and keyboards.
 * **Unpair All** - clears all saved Bluetooth bonds, then switches Bluetooth to Off.
 
@@ -227,6 +228,51 @@ Select **CAT TS-480** under `Settings -> USB Port`, `TCP Port`, or `Bluetooth`. 
 | `VV` | Set | Copy the active VFO's tuning settings to the inactive VFO. |
 
 Unsupported commands, including transmit operations, and invalid arguments return `?;`.
+
+### FM-DX protocol
+
+[FM-DX Webserver](https://github.com/NoobishSVK/fm-dx-webserver) provides browser-based receiver control. See [FM-DX.org](https://fmdx.org/) for the FM-DX community and resources.
+
+Select `FM-DX` under `Settings -> USB Port`, `TCP Port`, or `Bluetooth`. For FM-DX Webserver, choose the **Si47XX** tuner profile and either serial or xdrd TCP on port **60000**. TCP uses the web-login password from the receiver's **Wi-Fi** page; leave the server password empty if none is configured. TCP requires xdrd authentication even with an empty password. Password changes apply to new connections. USB and BLE need no authentication.
+
+Commands are case-sensitive and end with LF; CRLF is also accepted. Send `x` before other commands. Each connection has its own session, but all connections control the same radio. Invalid arguments and commands not listed below are silently ignored.
+
+| Command | Action | Reply |
+| --- | --- | --- |
+| `x` | Start reports and commands; reset the reporting interval to 500 ms and clear scan settings | Blank line, `OK`, then `M` and `T` reports |
+| `X` | Stop this session until another `x`; keep the receiver on and its settings unchanged | None |
+| `T<kHz>` | Tune the active VFO in FM or AM; ignore out-of-band frequencies | `M<mode>` and `T<kHz>,<step-kHz>` |
+| `M0` / `M1` | Select FM / AM; when switching between them, use VHF's / ALL's remembered frequency | `M<mode>` and `T<kHz>,<step-kHz>` |
+| `C1` / `C2` | Seek down / up in FM or AM using the receiver’s seek thresholds, regardless of schedule-seek mode; PE5PVB extension | Final `M<mode>` and `T<kHz>,<step-kHz>` |
+| `W<Hz>` | Select an available bandwidth; `W0` selects automatic FM or default 3 kHz AM bandwidth | `W<applied-Hz>` |
+| `Y0`–`Y100` | Set volume as a percentage, rounded to receiver steps | `Y<applied-percent>` |
+| `A0`–`A3` | Select automatic, high, low, or medium gain | `A<applied-preset>` |
+| `Q0`–`Q127` | Set RSSI squelch in dBf for the current mode; zero disables squelch in all modes | `Q<requested-value>` |
+| `B0` / `B1` | Select automatic stereo / forced mono in FM | `B<value>` |
+| `D0` / `D1` / `D2` | Select 50 µs EU / 75 µs US deemphasis and RDS/RBDS program-type labels; preserve RDS display options. `D2` acts as `D0` | `D0` or `D1` |
+| `I0`–`I1000` | Set the signal-report interval in milliseconds, clamped to at least 100 ms | `I<applied-ms>` |
+| `Sa<kHz>` / `Sb<kHz>` | Set scan start / end | None |
+| `Sc<kHz>` / `Sw<Hz>` | Set scan step / bandwidth; zero bandwidth selects automatic FM or default AM bandwidth | None |
+| `S` | Run one spectrum sweep | `U<kHz>=<dBf>,…` followed by LF |
+| Empty line | Cancel a seek or scan | None |
+
+Tuning keeps a suitable current band or selects the narrowest matching FM/AM band, with ALL as the AM fallback. Receiver settings use the normal delayed saving behavior.
+
+Signal reports use `S<stereo><dBf>,0,0,-1`: `s` means a stereo pilot is present, `m` means absent, and uppercase indicates forced mono. The final fields are placeholders for unavailable interference and measured-bandwidth readings. Mode, frequency, bandwidth, and gain changes also produce `M`, `T`, `W`, and `A` reports. Periodic reports pause until an input line is complete and during scans.
+
+FM RDS reports are independent of the signal-report interval and require RDS to be enabled on the receiver. `P<PI>` appends `?` for 1–2 corrected bits or `??` for 3–5 corrected bits; uncorrectable PI blocks are omitted. `R` carries 18 hexadecimal digits containing the four raw blocks and their error indicators.
+
+Scans require start ≤ end, a nonzero step, and a range within FM or AM. FM start and step must be multiples of 10 kHz, and bandwidth must match an available filter. Invalid settings produce no scan or reply. During the sweep, the receiver is muted and shows "Scanning..."; afterward, it restores the receiver’s previous settings.
+
+Input that cancels a seek or scan is consumed without executing its command. During an FM-DX scan, `X` from the requesting connection also closes that session; disconnecting stops the sweep too. A cancelled sweep with samples ends with a comma and LF if the session remains active. `X` or disconnection stops output without completing the result line. No result is sent if no samples were measured.
+
+Recommended FM-DX Webserver plugins:
+
+* [Spectrum Graph](https://github.com/AmateurAudioDude/FM-DX-Webserver-Plugin-Spectrum-Graph) displays spectrum sweeps. Select a supported filter (for example, 60 kHz in FM) and start with a short range; dense full-band sweeps can exceed the plugin's completion timeout.
+* [Scanner](https://github.com/Highpoint2000/webserver-scanner) adds automatic station scanning. Enable `Search_PE5PVB_Mode` for the arrow buttons to use receiver-controlled seek; leave `Autoscan_PE5PVB_Mode` disabled. Its spectrum and difference modes also use Spectrum Graph.
+* [Enhanced Tuning](https://github.com/Overland-DX/Enhanced-Tuning) adds tuning controls to the web interface.
+
+Follow each plugin's installation instructions.
 
 ### Bluetooth HID protocol
 

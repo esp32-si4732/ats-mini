@@ -6,6 +6,12 @@ static RemoteState remoteSerialState;
 static bool serialDisconnectPending = false;
 static uint32_t serialDisconnectedAt;
 
+static RemoteProtocol selectedProtocol(uint8_t mode)
+{
+  return mode == USB_KENWOOD ? RemoteProtocol::Kenwood :
+         mode == USB_FMDX ? RemoteProtocol::FmDx : RemoteProtocol::Adhoc;
+}
+
 static InputEvent serialReadInput(uint8_t& byte)
 {
   // HWCDC can briefly report a false disconnect. Queued input takes priority;
@@ -39,19 +45,25 @@ static bool serialSelectMode(uint8_t usbMode)
     while(pending-- > 0) Serial.read();
     previousMode = usbMode;
   }
-  return usbMode == USB_ADHOC || usbMode == USB_KENWOOD;
+  return usbMode == USB_ADHOC || usbMode == USB_KENWOOD || usbMode == USB_FMDX;
 }
 
 bool usbLoop(uint8_t usbMode)
 {
   if(!serialSelectMode(usbMode)) return false;
   return remoteLoop(Serial, remoteSerialState, serialReadInput,
-                    usbMode == USB_KENWOOD ? RemoteProtocol::Kenwood : RemoteProtocol::Adhoc);
+                    selectedProtocol(usbMode));
 }
 
 bool usbConsumeAbortPending(uint8_t usbMode)
 {
   if(!serialSelectMode(usbMode)) return false;
   return remoteConsumeAbortPending(remoteSerialState, serialReadInput,
-                                   usbMode == USB_KENWOOD ? RemoteProtocol::Kenwood : RemoteProtocol::Adhoc);
+                                   selectedProtocol(usbMode));
+}
+
+void usbPublishRds(const uint8_t* group)
+{
+  if(Serial)
+    remoteRds(Serial, remoteSerialState, selectedProtocol(usbModeIdx), group);
 }

@@ -76,9 +76,10 @@ Band bands[] =
 int getTotalBands() { return(ITEM_COUNT(bands)); }
 Band *getCurrentBand() { return(&bands[bandIdx]); }
 
-static int findBand(uint32_t freq, uint8_t mode, int preferredBand)
+static int findBand(uint32_t freq, uint8_t mode, int preferredBand, int8_t preferredMode)
 {
   if(preferredBand >= 0 && preferredBand < getTotalBands() &&
+     (preferredMode < 0 || bands[preferredBand].defaultMode == preferredMode) &&
      isFreqInBand(&bands[preferredBand], freq)) return preferredBand;
 
   int best = -1;
@@ -87,6 +88,7 @@ static int findBand(uint32_t freq, uint8_t mode, int preferredBand)
   for(int i = 0; i < getTotalBands(); i++)
   {
     const Band &band = bands[i];
+    if(preferredMode >= 0 && band.defaultMode != preferredMode) continue;
     if(!isFreqInBand(&band, freq)) continue;
     const uint32_t width = band.maximumFreq - band.minimumFreq;
     // Equal widths prefer the default mode; otherwise keep table order.
@@ -364,7 +366,7 @@ int getTotalUILayouts() { return(ITEM_COUNT(uiLayoutDesc)); }
 
 uint8_t usbModeIdx = USB_OFF;
 const char *const usbModeDesc[] =
-{ "Off", "Ad hoc", "CAT TS-480" };
+{ "Off", "Ad hoc", "CAT TS-480", "FM-DX" };
 
 int getTotalUSBModes() { return(ITEM_COUNT(usbModeDesc)); }
 
@@ -374,7 +376,7 @@ int getTotalUSBModes() { return(ITEM_COUNT(usbModeDesc)); }
 
 uint8_t tcpModeIdx = TCP_OFF;
 const char *const tcpModeDesc[] =
-{ "Off", "Ad hoc", "CAT TS-480" };
+{ "Off", "Ad hoc", "CAT TS-480", "FM-DX" };
 
 int getTotalTCPModes() { return(ITEM_COUNT(tcpModeDesc)); }
 
@@ -385,7 +387,7 @@ int getTotalTCPModes() { return(ITEM_COUNT(tcpModeDesc)); }
 uint8_t bleModeIdx = BLE_OFF;
 static uint8_t bleModeMenuIdx = BLE_OFF;
 const char *const bleModeDesc[] =
-{ "Off", "Ad hoc", "CAT TS-480", "HID", "Unpair All" };
+{ "Off", "Ad hoc", "CAT TS-480", "FM-DX", "HID", "Unpair All" };
 
 int getTotalBluetoothModes() { return(ITEM_COUNT(bleModeDesc)); }
 
@@ -500,32 +502,32 @@ static uint8_t getMaxFreqInputPos()
 
 static const Bandwidth fmBandwidths[] =
 {
-  { 0, "Auto" }, // Automatic - default
-  { 1, "110k" }, // Force wide (110 kHz) channel filter.
-  { 2, "84k"  },
-  { 3, "60k"  },
-  { 4, "40k"  }
+  { 0, "Auto", 0 }, // Automatic - default
+  { 1, "110k", 110000 }, // Force wide (110 kHz) channel filter.
+  { 2, "84k", 84000 },
+  { 3, "60k", 60000 },
+  { 4, "40k", 40000 }
 };
 
 static const Bandwidth ssbBandwidths[] =
 {
-  { 4, "0.5k" },
-  { 5, "1.0k" },
-  { 0, "1.2k" },
-  { 1, "2.2k" },
-  { 2, "3.0k" },
-  { 3, "4.0k" }
+  { 4, "0.5k", 500 },
+  { 5, "1.0k", 1000 },
+  { 0, "1.2k", 1200 },
+  { 1, "2.2k", 2200 },
+  { 2, "3.0k", 3000 },
+  { 3, "4.0k", 4000 }
 };
 
 static const Bandwidth amBandwidths[] =
 {
-  { 4, "1.0k" },
-  { 5, "1.8k" },
-  { 3, "2.0k" },
-  { 6, "2.5k" },
-  { 2, "3.0k" },
-  { 1, "4.0k" },
-  { 0, "6.0k" }
+  { 4, "1.0k", 1000 },
+  { 5, "1.8k", 1800 },
+  { 3, "2.0k", 2000 },
+  { 6, "2.5k", 2500 },
+  { 2, "3.0k", 3000 },
+  { 1, "4.0k", 4000 },
+  { 0, "6.0k", 6000 }
 };
 
 static const Bandwidth *bandwidths[4] =
@@ -559,6 +561,11 @@ const Bandwidth *getCurrentBandwidth()
   return(&bandwidths[currentMode][getCurrentBandwidthIdx()]);
 }
 
+const Bandwidth *getDefaultBandwidth()
+{
+  return(&bandwidths[currentMode][defaultBwIdx[currentMode]]);
+}
+
 static void setBandwidth()
 {
   uint8_t idx = getCurrentBandwidth()->idx;
@@ -580,6 +587,84 @@ static void setBandwidth()
       rx.setSSBSidebandCutoffFilter(idx==0 || idx==4 || idx==5? 0 : 1);
       break;
   }
+}
+
+static int findBandwidth(uint8_t mode, uint32_t hz)
+{
+  for(int i = 0; i <= getLastBandwidth(mode); i++)
+    if(bandwidths[mode][i].hz == hz) return i;
+  return -1;
+}
+
+bool setBandwidthHz(uint32_t hz)
+{
+  const int idx = findBandwidth(currentMode, hz);
+  if(idx < 0) return false;
+  if(idx != getCurrentBandwidthIdx())
+  {
+    bands[bandIdx].bandwidthIdx = idx;
+    setBandwidth();
+    prefsRequestSave(SAVE_CUR_BAND);
+  }
+  return true;
+}
+
+static void showScanMessage()
+{
+  clearStationInfo();
+  rssi = snr = 0;
+  drawScreen();
+  drawMessage("Scanning...");
+}
+
+static bool resolveScanSettings(uint32_t from, uint32_t to, uint32_t step, uint32_t bandwidth,
+                                int &scanBand, int &bandwidthIdx)
+{
+  if(!step || from > to) return false;
+  scanBand = -1;
+  for(int i = 0; i < getTotalBands(); i++)
+  {
+    if(bands[i].defaultMode != FM && bands[i].defaultMode != AM) continue;
+    if(!isFreqInBand(&bands[i], from) || !isFreqInBand(&bands[i], to)) continue;
+    scanBand = i;
+    break;
+  }
+  if(scanBand < 0) return false;
+  const uint8_t mode = bands[scanBand].defaultMode;
+  const uint32_t resolution = mode == FM ? 10000 : 1000;
+  if(from % resolution || step % resolution) return false;
+  if(!bandwidth) bandwidth = bandwidths[mode][defaultBwIdx[mode]].hz;
+  bandwidthIdx = findBandwidth(mode, bandwidth);
+  return bandwidthIdx >= 0;
+}
+
+bool scanBandRange(uint32_t from, uint32_t to, uint32_t step, uint32_t bandwidth,
+                   ScanSample sample, void *context)
+{
+  int scanBand, bandwidthIdx;
+  if(!sample || !resolveScanSettings(from, to, step, bandwidth, scanBand, bandwidthIdx)) return false;
+  const uint8_t mode = bands[scanBand].defaultMode;
+
+  showScanMessage();
+  const int savedBandIdx = bandIdx;
+  const Band savedBand = bands[scanBand];
+  const uint32_t savedFrequency = currentFrequency;
+  const bool savedMute = muteOn(MUTE_MAIN);
+  // Keep audio muted through both band selections and the sweep.
+  muteOn(MUTE_MAIN, true);
+  bands[scanBand].bandMode = mode;
+  bands[scanBand].currentFreq = from;
+  bands[scanBand].currentStepIdx = defaultStepIdx[mode];
+  bands[scanBand].bandwidthIdx = bandwidthIdx;
+  selectBand(scanBand, false);
+  seekStop = false;
+  const bool complete = scanSweep(from, to, step, sample, context);
+
+  bands[scanBand] = savedBand;
+  bands[savedBandIdx].currentFreq = savedFrequency;
+  selectBand(savedBandIdx, false);
+  muteOn(MUTE_MAIN, savedMute);
+  return complete;
 }
 
 // Seek mode. Pass true to toggle, false to return the current one
@@ -738,11 +823,7 @@ static void clickScan(bool shortPress)
 {
   if(shortPress)
   {
-    // Clear stale parameters
-    clearStationInfo();
-    rssi = snr = 0;
-    drawScreen();
-    drawMessage("Scanning...");
+    showScanMessage();
     scanRun(currentFrequency, currentMode == FM ? 100000 : 10000);
   }
   else currentCmd = CMD_NONE;
@@ -1070,17 +1151,19 @@ bool selectVfo(uint8_t index)
   return true;
 }
 
-bool setVfoFrequency(uint8_t index, uint32_t freq)
+bool setVfoFrequency(uint8_t index, uint32_t freq, int8_t preferredMode)
 {
-  if(index > 1) return false;
+  if(index > 1 || preferredMode < -1 || preferredMode >= getTotalModes()) return false;
   const VfoState previous = getVfo(index);
   VfoState vfo = previous;
-  const int band = findBand(freq, vfo.mode, vfo.band);
+  const int band = findBand(freq, vfo.mode, vfo.band, preferredMode);
   if(band < 0) return false;
   vfo.band = band;
-  if((vfo.mode == FM) != (bands[vfo.band].bandType == FM_BAND_TYPE))
-  {
+  if(preferredMode >= 0) vfo.mode = preferredMode;
+  else if((vfo.mode == FM) != (bands[vfo.band].bandType == FM_BAND_TYPE))
     vfo.mode = bands[vfo.band].defaultMode;
+  if(vfo.mode != previous.mode)
+  {
     vfo.stepIdx = defaultStepIdx[vfo.mode];
     vfo.bandwidthIdx = defaultBwIdx[vfo.mode];
   }
@@ -1097,7 +1180,7 @@ bool setVfoFrequency(uint8_t index, uint32_t freq)
     prefsRequestSave(SAVE_CUR_BAND);
     return true;
   }
-  if(vfo.band == bandIdx)
+  if(vfo.band == bandIdx && vfo.mode == currentMode)
   {
     if(!updateFrequency(vfo.freq, false)) return false;
     clearStationInfo();

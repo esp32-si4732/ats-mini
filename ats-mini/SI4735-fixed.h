@@ -189,6 +189,10 @@ class SI4735_fixed: public SI4735
       lastMode = AM_CURRENT_MODE;
     }
 
+    // Borrow the four big-endian blocks and packed error byte from the last FIFO read.
+    // Valid until the next getRdsStatus() call.
+    const uint8_t *getRdsRawGroup() const { return currentRdsStatus.raw + 4; }
+
     // Fixing SI4735::getRdsPI() bug where it only returns BLOCKAL
     uint16_t getRdsPI(void)
     {

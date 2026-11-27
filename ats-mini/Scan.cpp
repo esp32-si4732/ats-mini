@@ -4,10 +4,6 @@
 
 #define SCAN_POINTS      200 // Number of frequencies to scan
 
-#define SCAN_OFF    0   // Scanner off, no data
-#define SCAN_RUN    1   // Scanner running
-#define SCAN_DONE   2   // Scanner done, valid data in scanData[]
-
 struct ScanPoint
 {
   uint8_t rssi;
@@ -16,9 +12,7 @@ struct ScanPoint
 
 static ScanPoint *scanData = nullptr;
 
-static uint32_t scanTime = millis();
-static uint32_t scanTuneStarted;
-static uint8_t  scanStatus = SCAN_OFF;
+static bool scanDataReady = false;
 
 static uint32_t scanStartFreq; // Hz
 static uint32_t scanStep;      // Hz
@@ -34,7 +28,7 @@ static inline uint8_t max(uint8_t a, uint8_t b) { return(a>b? a:b); }
 float scanGetRSSI(uint32_t freq)
 {
   // Input frequency must be in range of existing data
-  if((scanStatus!=SCAN_DONE) || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
+  if(!scanDataReady || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
     return(0.0);
 
   uint8_t result = scanData[(freq - scanStartFreq) / scanStep].rssi;
@@ -44,132 +38,103 @@ float scanGetRSSI(uint32_t freq)
 float scanGetSNR(uint32_t freq)
 {
   // Input frequency must be in range of existing data
-  if((scanStatus!=SCAN_DONE) || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
+  if(!scanDataReady || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
     return(0.0);
 
   uint8_t result = scanData[(freq - scanStartFreq) / scanStep].snr;
   return((result - scanMinSNR) / (float)(scanMaxSNR - scanMinSNR + 1));
 }
 
-static void scanInit(uint32_t centerFreq, uint32_t step)
+// Tune and sample one point, yielding while waiting for completion.
+static bool scanMeasure(uint32_t freq, uint8_t& rssi, uint8_t& snr)
 {
-  scanStep    = step;
-  scanCount   = 0;
-  scanMinRSSI = 255;
-  scanMaxRSSI = 0;
-  scanMinSNR  = 255;
-  scanMaxSNR  = 0;
-  scanStatus  = SCAN_RUN;
-  scanTime    = millis();
+  if(consumeAbortPending()) return(false);
+  const uint32_t started = millis();
+  uint32_t lastPoll = started;
+  const uint16_t target = freqFromHz(freq, currentMode);
+  rx.setFrequency(target);
 
-  const Band *band = getCurrentBand();
-  int64_t freq = ((int64_t)(centerFreq / scanStep) - SCAN_POINTS / 2) * scanStep;
-  int64_t span = (int64_t)scanStep * (SCAN_POINTS - 1);
-
-  // Adjust to band boundaries
-  if(freq + span > band->maximumFreq)
-    freq = band->maximumFreq - span;
-  if(freq < band->minimumFreq)
-    freq = band->minimumFreq;
-  scanStartFreq = freq;
-
-  // Clear scan data
-  memset(scanData, 0, SCAN_POINTS * sizeof(*scanData));
-
-  // A preceding confirmed tune has acknowledged STC. Start our own tune
-  // before waiting for completion, even if already at the first frequency.
-  scanTuneStarted = millis();
-  rx.setFrequency(freqFromHz(scanStartFreq, currentMode));
-}
-
-static bool scanTickTime()
-{
-  // Scan must be on
-  if((scanStatus!=SCAN_RUN) || (scanCount>=SCAN_POINTS)) return(false);
-
-  if(consumeAbortPending() || millis() - scanTuneStarted >= TUNE_TIMEOUT_MS)
+  for(;;)
   {
-    scanStatus = SCAN_DONE;
-    return(false);
-  }
-
-  // Wait for the right time
-  if(millis() - scanTime < TUNE_POLL_INTERVAL_MS) return(true);
-
-  // This is our current frequency to scan
-  uint32_t freq = scanStartFreq + scanStep * scanCount;
-
-  // Poll for the tuning status
-  if(!rx.pollTuneStatus())
-  {
-    scanTime = millis();
-    return(true);
+    if(consumeAbortPending() || millis() - started >= TUNE_TIMEOUT_MS) return(false);
+    if(millis() - lastPoll >= TUNE_POLL_INTERVAL_MS)
+    {
+      lastPoll = millis();
+      if(rx.pollTuneStatus()) break;
+    }
+    delay(1);
   }
 
   // Do not attach measurements to a stale or unexpected frequency.
-  if(rx.getCurrentFrequency() != freqFromHz(freq, currentMode))
-  {
-    scanStatus = SCAN_DONE;
-    return(false);
-  }
-
-  // Measure RSSI/SNR values
+  if(rx.getCurrentFrequency() != target) return(false);
   rx.getCurrentReceivedSignalQuality();
-  scanData[scanCount].rssi = rx.getCurrentRSSI();
-  scanData[scanCount].snr  = rx.getCurrentSNR();
-
-  // Measure range of values
-  scanMinRSSI = min(scanData[scanCount].rssi, scanMinRSSI);
-  scanMaxRSSI = max(scanData[scanCount].rssi, scanMaxRSSI);
-  scanMinSNR  = min(scanData[scanCount].snr, scanMinSNR);
-  scanMaxSNR  = max(scanData[scanCount].snr, scanMaxSNR);
-
-  // Next frequency to scan
-  freq += scanStep;
-
-  // Set next frequency to scan or expire scan
-  if((++scanCount >= SCAN_POINTS) || !isFreqInBand(getCurrentBand(), freq) || consumeAbortPending())
-    scanStatus = SCAN_DONE;
-  else
-  {
-    scanTuneStarted = millis();
-    rx.setFrequency(freqFromHz(freq, currentMode));
-  }
-
-  // Save last scan time
-  scanTime = millis() - TUNE_POLL_INTERVAL_MS;
-
-  // Return current scan status
-  return(scanStatus==SCAN_RUN);
+  rssi = rx.getCurrentRSSI();
+  snr = rx.getCurrentSNR();
+  return(true);
 }
 
-//
-// Run entire scan once
-//
+bool scanSweep(uint32_t from, uint32_t to, uint32_t step, ScanSample sample, void *context)
+{
+  const Band *band = getCurrentBand();
+  if(!step || !sample || from > to ||
+     !isFreqInBand(band, from) || !isFreqInBand(band, to)) return(false);
+
+  for(uint32_t freq = from;; freq += step)
+  {
+    uint8_t rssi, snr;
+    if(!scanMeasure(freq, rssi, snr)) return(false);
+    if(!sample(freqToHz(freqFromHz(freq, currentMode), currentMode), rssi, snr, context)) return(false);
+    // Subtraction avoids overflow and allows an end not aligned to the step.
+    if(to - freq < step) return(true);
+    delay(1);
+  }
+}
+
+static bool scanStore(uint32_t freq, uint8_t rssi, uint8_t snr, void *context)
+{
+  (void)freq;
+  (void)context;
+  scanData[scanCount++] = {rssi, snr};
+  scanMinRSSI = min(rssi, scanMinRSSI);
+  scanMaxRSSI = max(rssi, scanMaxRSSI);
+  scanMinSNR = min(snr, scanMinSNR);
+  scanMaxSNR = max(snr, scanMaxSNR);
+  return(true);
+}
+
+// Run a local graph scan, retaining up to SCAN_POINTS samples for drawing.
 void scanRun(uint32_t centerFreq, uint32_t step)
 {
-  // Allocate once and retain the samples for drawing after the scan.
+  if(!step) return;
   if(!scanData)
   {
     scanData = static_cast<ScanPoint *>(ps_malloc(SCAN_POINTS * sizeof(*scanData)));
-    if(!scanData)
-      return;
+    if(!scanData) return;
   }
 
-  // Mute the audio
+  scanDataReady = false;
+  scanStep = step;
+  scanCount = 0;
+  scanMinRSSI = scanMinSNR = 255;
+  scanMaxRSSI = scanMaxSNR = 0;
+
+  const Band *band = getCurrentBand();
+  int64_t freq = ((int64_t)(centerFreq / step) - SCAN_POINTS / 2) * step;
+  const int64_t span = (int64_t)step * (SCAN_POINTS - 1);
+  if(freq + span > band->maximumFreq) freq = band->maximumFreq - span;
+  if(freq < band->minimumFreq) freq = band->minimumFreq;
+  scanStartFreq = freq;
+  const uint32_t end = freq + span > band->maximumFreq ? band->maximumFreq : freq + span;
+
+  const uint32_t savedFrequency = currentFrequency;
   muteOn(MUTE_TEMP, true);
-  // Flag is set by rotary encoder and cleared on seek/scan entry
   seekStop = false;
-  // Save current frequency
-  uint32_t curFreq = currentFrequency;
-  // Scan receiver frequencies without the SSB tuning or calibration offset.
+  // Scan without the SSB tuning or calibration offset.
   if(isSSB()) rx.setSSBBfo(0);
-  // Scan the whole range
-  for(scanInit(centerFreq, step) ; scanTickTime();) delay(1);
-  // Restore current frequency
-  if(isSSB()) rx.setFrequencyConfirmed(getReceiverFrequency(curFreq));
+  scanSweep(scanStartFreq, end, step, scanStore, nullptr);
+  if(isSSB()) rx.setFrequencyConfirmed(getReceiverFrequency(savedFrequency));
   // Restore the derived BFO and calibration before unmuting.
-  updateFrequency(curFreq, false);
-  // Unmute the audio
+  updateFrequency(savedFrequency, false);
   muteOn(MUTE_TEMP, false);
+  scanDataReady = scanCount != 0;
 }

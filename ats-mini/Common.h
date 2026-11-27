@@ -119,18 +119,21 @@ static constexpr const lgfx::IFont* FONT_DIGITS  = &lgfx::fonts::Font7;  // 48px
 #define BLE_OFF        0 // Bluetooth is disabled
 #define BLE_ADHOC      1 // Ad hoc BLE serial protocol
 #define BLE_KENWOOD    2 // Kenwood CAT over BLE serial
-#define BLE_HID        3 // BLE HID central
-#define BLE_UNPAIR_ALL 4 // Clear all BLE bonds, then disable Bluetooth
+#define BLE_FMDX       3 // FM-DX protocol over BLE serial
+#define BLE_HID        4 // BLE HID central
+#define BLE_UNPAIR_ALL 5 // Clear all BLE bonds, then disable Bluetooth
 
 // USB modes
 #define USB_OFF        0 // USB is disabled
 #define USB_ADHOC      1 // Ad hoc serial protocol
 #define USB_KENWOOD    2 // Kenwood CAT protocol
+#define USB_FMDX       3 // FM-DX protocol
 
 // TCP modes
 #define TCP_OFF        0 // TCP control is disabled
 #define TCP_ADHOC      1 // Ad hoc protocol over TCP
 #define TCP_KENWOOD    2 // Kenwood CAT over TCP
+#define TCP_FMDX       3 // FM-DX protocol over TCP
 
 //
 // Data Types
@@ -240,7 +243,9 @@ void setEncoderHalfStep(bool enabled);
 uint16_t getReceiverFrequency(uint32_t freq);
 int getCurrentBFO();
 bool updateFrequency(int64_t newFreq, bool wrap = true);
-bool doSeek(int16_t enc);
+bool doSeek(int16_t enc, int16_t enca);
+// FM/AM hardware seek; return whether the display needs updating.
+bool seekStation(bool up);
 bool clickFreq(bool shortPress);
 uint8_t doAbout(int16_t enc);
 bool consumeAbortPending();
@@ -250,6 +255,13 @@ float batteryMonitor();
 bool drawBattery(int x, int y);
 
 // Scan.c (frequencies and steps in Hz)
+using ScanSample = bool (*)(uint32_t freq, uint8_t rssi, uint8_t snr, void *context);
+// Synchronous sweep within the current band/mode/bandwidth. Callback receives
+// actual tuned Hz and native RSSI/SNR; it must not retune or change radio settings.
+// Return false from the callback to stop the sweep.
+// Caller owns muting, BFO setup, seekStop reset and tuning restoration.
+// False means invalid range, cancellation or tune failure.
+bool scanSweep(uint32_t from, uint32_t to, uint32_t step, ScanSample sample, void *context);
 void scanRun(uint32_t centerFreq, uint32_t step);
 float scanGetRSSI(uint32_t freq);
 float scanGetSNR(uint32_t freq);

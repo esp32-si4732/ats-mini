@@ -126,12 +126,19 @@ void bleInit(uint8_t bleMode)
   {
     case BLE_ADHOC:
     case BLE_KENWOOD:
+    case BLE_FMDX:
       BLESerial.begin(RECEIVER_NAME);
       break;
     case BLE_HID:
       BLEHid.begin(RECEIVER_NAME);
       break;
   }
+}
+
+static RemoteProtocol selectedProtocol(uint8_t mode)
+{
+  return mode == BLE_KENWOOD ? RemoteProtocol::Kenwood :
+         mode == BLE_FMDX ? RemoteProtocol::FmDx : RemoteProtocol::Adhoc;
 }
 
 static InputEvent bleReadInput(uint8_t& byte)
@@ -147,9 +154,9 @@ bool blePushAndRotate()
 bool bleLoop(uint8_t bleMode)
 {
   if(bleMode != BLE_HID) hidPushAndRotate = false;
-  if (bleMode == BLE_ADHOC || bleMode == BLE_KENWOOD)
+  if (bleMode == BLE_ADHOC || bleMode == BLE_KENWOOD || bleMode == BLE_FMDX)
     return remoteLoop(BLESerial, remoteBLEState, bleReadInput,
-                      bleMode == BLE_KENWOOD ? RemoteProtocol::Kenwood : RemoteProtocol::Adhoc);
+                      selectedProtocol(bleMode));
 
   if (bleMode != BLE_HID)
     return false;
@@ -185,9 +192,9 @@ bool bleLoop(uint8_t bleMode)
 
 bool bleConsumeAbortPending(uint8_t bleMode)
 {
-  if (bleMode == BLE_ADHOC || bleMode == BLE_KENWOOD)
+  if (bleMode == BLE_ADHOC || bleMode == BLE_KENWOOD || bleMode == BLE_FMDX)
     return remoteConsumeAbortPending(remoteBLEState, bleReadInput,
-                                     bleMode == BLE_KENWOOD ? RemoteProtocol::Kenwood : RemoteProtocol::Adhoc);
+                                     selectedProtocol(bleMode));
 
   if (bleMode == BLE_HID && BLEHid.consumeAbortPending())
   {
@@ -196,4 +203,10 @@ bool bleConsumeAbortPending(uint8_t bleMode)
   }
 
   return false;
+}
+
+void blePublishRds(const uint8_t* group)
+{
+  if(BLESerial.isConnected())
+    remoteRds(BLESerial, remoteBLEState, selectedProtocol(bleModeIdx), group);
 }

@@ -532,41 +532,47 @@ void showFrequencySeek(uint16_t freq)
   drawScreen();
 }
 
+// Hardware station seek, independent of the menu's schedule-seek setting.
+bool seekStation(bool up)
+{
+  if(currentMode != FM && currentMode != AM) return false;
+  muteOn(MUTE_TEMP, true, !audioClamp);
+  clearStationInfo();
+  rssi = snr = 0;
+
+  // Pending input cancels the seek and is consumed without executing its command.
+  seekStop = false;
+  if(!consumeAbortPending())
+  {
+    const uint32_t savedFrequency = currentFrequency;
+    rx.seekStationProgress(showFrequencySeek, consumeAbortPending, up ? 1 : 0);
+    const uint32_t target = freqToHz(rx.getCurrentFrequency(), currentMode);
+    // Cancellation can precede the final hardware frequency; confirm it before reporting.
+    currentFrequency = savedFrequency;
+    updateFrequency(target, true);
+  }
+
+  clearStationInfo();
+  identifyFrequency(currentFrequency);
+  muteOn(MUTE_TEMP, false, !audioClamp);
+  return true;
+}
+
 //
 // Handle encoder rotation in seek mode
 //
 bool doSeek(int16_t enc, int16_t enca)
 {
+  const bool scheduleSeek = seekMode() == SEEK_SCHEDULE;
+  if(!scheduleSeek && !isSSB()) return seekStation(enc > 0);
+
   // Silence seek audio using the configured hardware mute method.
   muteOn(MUTE_TEMP, true, !audioClamp);
-  if(seekMode() == SEEK_DEFAULT)
+  if(!scheduleSeek)
   {
-    if(isSSB())
-    {
-      updateFrequency(currentFrequency + (int64_t)enca * getCurrentStep()->step, true);
-    }
-    else
-    {
-      // Clear stale parameters
-      clearStationInfo();
-      rssi = snr = 0;
-
-      // Clear only the encoder latch. Pending remote input cancels the seek
-      // and is consumed without executing its command.
-      seekStop = false;
-      if(!consumeAbortPending())
-      {
-        uint32_t savedFrequency = currentFrequency;
-        rx.seekStationProgress(showFrequencySeek, consumeAbortPending, enc>0? 1 : 0);
-        uint32_t target = freqToHz(rx.getCurrentFrequency(), currentMode);
-        // Cancellation status can precede the final hardware frequency.
-        // Retune and confirm the reported position before accepting it.
-        currentFrequency = savedFrequency;
-        updateFrequency(target, true);
-      }
-    }
+    updateFrequency(currentFrequency + (int64_t)enca * getCurrentStep()->step, true);
   }
-  else if(seekMode() == SEEK_SCHEDULE && enc)
+  else if(enc)
   {
     uint8_t hour, minute;
     // Clock is valid because the above seekMode() call checks that

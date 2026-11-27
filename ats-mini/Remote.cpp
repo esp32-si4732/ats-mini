@@ -1,6 +1,10 @@
 #include "Remote.h"
+#include "UsbMode.h"
+#include "TcpMode.h"
+#include "BleMode.h"
 #include "ParserAdhoc.h"
 #include "ParserKenwood.h"
+#include "ParserFmDx.h"
 
 static constexpr uint32_t REMOTE_INPUT_TIMEOUT_MS = 30000;
 
@@ -13,11 +17,12 @@ static void remoteTickSession(Stream& stream, RemoteState& state, RemoteProtocol
     {
       if(!state.input.ignoring) remoteKenwoodError(stream);
     }
-    else remoteAdhocTimeout(stream, state.input);
+    else if(protocol == RemoteProtocol::Adhoc) remoteAdhocTimeout(stream, state.input);
     discardFrame(state.input);
   }
   if(state.input.length || state.input.discarding) return;
   if(protocol == RemoteProtocol::Kenwood) remoteKenwoodTick(stream, state.kenwood);
+  else if(protocol == RemoteProtocol::FmDx) remoteFmDxTick(stream, state.fmdx);
   else remoteAdhocTick(stream, state.adhoc);
 }
 
@@ -26,26 +31,33 @@ static void remoteTickSession(Stream& stream, RemoteState& state, RemoteProtocol
 static bool remotePoll(Stream* output, RemoteState& state, RemoteReadInput readInput, RemoteProtocol protocol)
 {
   const FramingRules& framing = protocol == RemoteProtocol::Kenwood
-    ? command_parser::kenwoodFraming : command_parser::adhocFraming;
+    ? command_parser::kenwoodFraming : protocol == RemoteProtocol::FmDx
+    ? command_parser::fmdxFraming : command_parser::adhocFraming;
   for(size_t i = 0; i < FramerState::BUFFER_SIZE; ++i)
   {
+    const bool scanning = protocol == RemoteProtocol::FmDx && state.fmdx.scanning;
     uint8_t byte;
     const InputEvent input = readInput(byte);
     if(input == InputEvent::SessionReset)
     {
       state = RemoteState{};
-      return false;
+      return scanning;
     }
     // Observe connection changes before timeout or periodic output.
     if(output && i == 0) remoteTickSession(*output, state, protocol);
     if(input == InputEvent::NoData) return false;
 
-    if(!output) ignoreCurrentFrame(state.input);
+    if(!output)
+    {
+      if(protocol == RemoteProtocol::FmDx) remoteFmDxPrepareAbort(state.fmdx, state.input);
+      else ignoreCurrentFrame(state.input);
+    }
     else if(protocol == RemoteProtocol::Adhoc) remoteAdhocEcho(*output, state.input, byte);
 
     ByteSpan frame;
     const FrameEvent event = feed(state.input, framing, byte, frame);
     state.inputTimer = millis();
+    if(protocol == RemoteProtocol::FmDx) remoteFmDxFrameEvent(state.fmdx, event, frame, !output);
     if(!output)
     {
       // An ignored separator leaves no frame or discard in progress.
@@ -59,10 +71,11 @@ static bool remotePoll(Stream* output, RemoteState& state, RemoteReadInput readI
       case FrameEvent::None: continue;
       case FrameEvent::Ready:
         if(protocol == RemoteProtocol::Kenwood) return remoteKenwoodFrame(*output, state.kenwood, frame);
+        if(protocol == RemoteProtocol::FmDx) return remoteFmDxFrame(*output, state.fmdx, frame);
         return remoteAdhocFrame(*output, state.adhoc, frame);
       case FrameEvent::FrameTooLong:
         if(protocol == RemoteProtocol::Kenwood) remoteKenwoodError(*output);
-        else remoteAdhocOverflow(*output);
+        else if(protocol == RemoteProtocol::Adhoc) remoteAdhocOverflow(*output);
         return false;
       default: return false;
     }
@@ -78,4 +91,16 @@ bool remoteLoop(Stream& stream, RemoteState& state, RemoteReadInput readInput, R
 bool remoteConsumeAbortPending(RemoteState& state, RemoteReadInput readInput, RemoteProtocol protocol)
 {
   return remotePoll(nullptr, state, readInput, protocol);
+}
+
+void remotePublishRds(const uint8_t* group)
+{
+  usbPublishRds(group);
+  tcpPublishRds(group);
+  blePublishRds(group);
+}
+
+void remoteRds(Stream& stream, const RemoteState& state, RemoteProtocol protocol, const uint8_t* group)
+{
+  if(protocol == RemoteProtocol::FmDx) remoteFmDxRds(stream, state.fmdx, group);
 }

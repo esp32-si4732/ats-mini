@@ -12,4 +12,6 @@ bool bleLoop(uint8_t bleMode);
 bool blePushAndRotate();
 bool bleConsumeAbortPending(uint8_t bleMode);
 
+void blePublishRds(const uint8_t* group);
+
 #endif

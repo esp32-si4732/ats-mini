@@ -1,0 +1,1 @@
+Added FM-DX control over USB, TCP, and Bluetooth, with FM/AM tuning and seeking, signal strength and RDS reports, and spectrum scans. See [discussion #381](https://github.com/esp32-si4732/ats-mini/discussions/381).

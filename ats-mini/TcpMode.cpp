@@ -9,15 +9,30 @@ static WiFiClient tcpClient;
 static RemoteState remoteTCPState;
 static uint32_t lastListenAttempt;
 static bool tcpInputResetPending = true;
+static FmDxAuth tcpAuth;
+
+static void tcpDisconnect()
+{
+  tcpClient.stop();
+  tcpAuth.reset();
+  tcpInputResetPending = true;
+  remoteTCPState = RemoteState{};
+}
 
 static bool tcpIsConnected()
 {
   if(!tcpClient.connected())
   {
-    tcpClient.stop();
+    tcpDisconnect();
     return false;
   }
   return true;
+}
+
+static RemoteProtocol selectedProtocol(uint8_t mode)
+{
+  return mode == TCP_KENWOOD ? RemoteProtocol::Kenwood :
+         mode == TCP_FMDX ? RemoteProtocol::FmDx : RemoteProtocol::Adhoc;
 }
 
 static InputEvent tcpReadInput(uint8_t& byte)
@@ -40,10 +55,22 @@ static InputEvent tcpReadInput(uint8_t& byte)
 
 void tcpStop()
 {
-  tcpClient.stop();
+  tcpDisconnect();
   tcpServer.end();
-  tcpInputResetPending = true;
-  remoteTCPState = RemoteState{};
+}
+
+static void tcpPollAuth()
+{
+  if(tcpInputResetPending)
+  {
+    tcpInputResetPending = false;
+    remoteTCPState = RemoteState{};
+    return;
+  }
+  if(!tcpAuth.poll(tcpClient, remoteTCPState.input))
+    tcpDisconnect();
+  else
+    tcpIsConnected();
 }
 
 static bool tcpSelectMode(uint8_t tcpMode)
@@ -55,7 +82,7 @@ static bool tcpSelectMode(uint8_t tcpMode)
     tcpStop();
     previousMode = tcpMode;
   }
-  return tcpMode == TCP_ADHOC || tcpMode == TCP_KENWOOD;
+  return tcpMode == TCP_ADHOC || tcpMode == TCP_KENWOOD || tcpMode == TCP_FMDX;
 }
 
 bool tcpLoop(uint8_t tcpMode)
@@ -89,15 +116,34 @@ bool tcpLoop(uint8_t tcpMode)
     {
       tcpClient = incoming;
       tcpInputResetPending = true;
+      if(tcpMode == TCP_FMDX && !tcpAuth.begin(tcpClient)) tcpDisconnect();
     }
   }
 
+  if(tcpAuth.pending())
+  {
+    tcpPollAuth();
+    return false;
+  }
+
   return remoteLoop(tcpClient, remoteTCPState, tcpReadInput,
-                    tcpMode == TCP_KENWOOD ? RemoteProtocol::Kenwood : RemoteProtocol::Adhoc);
+                    selectedProtocol(tcpMode));
 }
 
 bool tcpConsumeAbortPending(uint8_t tcpMode)
 {
-  return tcpSelectMode(tcpMode) && remoteConsumeAbortPending(remoteTCPState, tcpReadInput,
-    tcpMode == TCP_KENWOOD ? RemoteProtocol::Kenwood : RemoteProtocol::Adhoc);
+  if(!tcpSelectMode(tcpMode)) return false;
+  if(tcpAuth.pending())
+  {
+    tcpPollAuth();
+    return false;
+  }
+  return remoteConsumeAbortPending(remoteTCPState, tcpReadInput,
+                                   selectedProtocol(tcpMode));
+}
+
+void tcpPublishRds(const uint8_t* group)
+{
+  if(!tcpAuth.pending() && !tcpInputResetPending && tcpClient.connected())
+    remoteRds(tcpClient, remoteTCPState, selectedProtocol(tcpModeIdx), group);
 }
