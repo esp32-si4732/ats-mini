@@ -1151,6 +1151,14 @@ bool selectVfo(uint8_t index)
   return true;
 }
 
+bool applyFrequency(uint32_t freq)
+{
+  if(!updateFrequency(freq, false)) return false;
+  clearStationInfo();
+  identifyFrequency(currentFrequency);
+  return true;
+}
+
 bool setVfoFrequency(uint8_t index, uint32_t freq, int8_t preferredMode)
 {
   if(index > 1 || preferredMode < -1 || preferredMode >= getTotalModes()) return false;
@@ -1182,9 +1190,7 @@ bool setVfoFrequency(uint8_t index, uint32_t freq, int8_t preferredMode)
   }
   if(vfo.band == bandIdx && vfo.mode == currentMode)
   {
-    if(!updateFrequency(vfo.freq, false)) return false;
-    clearStationInfo();
-    identifyFrequency(currentFrequency);
+    if(!applyFrequency(vfo.freq)) return false;
     vfos[index] = captureVfo();
     prefsRequestSave(SAVE_CUR_BAND);
     return true;

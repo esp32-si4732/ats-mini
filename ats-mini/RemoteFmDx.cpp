@@ -245,8 +245,8 @@ static bool remoteFmDxCommand(Stream& stream, FmDxState& state, const FmDxComman
       return true;
     case Id::Volume:
       if(value > 100) return false;
-      doVolume((int)((value * 63 + 50) / 100) - volume);
-      stream.printf("Y%u\n", (volume * 100 + 31) / 63);
+      doVolume(scaleLevel(value, 100, 63) - volume);
+      stream.printf("Y%u\n", scaleLevel(volume, 63, 100));
       return true;
     case Id::Agc:
       if(value > 3) return false;

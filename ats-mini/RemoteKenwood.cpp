@@ -27,16 +27,6 @@ static void catStatus(Stream& stream)
                 (unsigned long long)currentFrequency, catMode(), vfoIdx);
 }
 
-static unsigned toCatLevel(unsigned level, unsigned maximum)
-{
-  return (level * 255 + maximum / 2) / maximum;
-}
-
-static int fromCatLevel(unsigned level, unsigned maximum)
-{
-  return (level * maximum + 127) / 255;
-}
-
 static int catSignalStrength()
 {
   rx.getCurrentReceivedSignalQuality();
@@ -69,8 +59,8 @@ void remoteKenwoodTick(Stream& stream, KenwoodState& state)
     if(frequencyB != state.lastFrequencyB) stream.printf("FB%011llu;", (unsigned long long)frequencyB);
     if(mode != state.lastMode) stream.printf("MD%u;", mode);
     if(vfoIdx != state.lastVfo) stream.printf("FR%u;FT%u;", vfoIdx, vfoIdx);
-    if(volume != state.lastVolume) stream.printf("AG0%03u;", toCatLevel(volume, 63));
-    if(squelch != state.lastSquelch) stream.printf("SQ0%03u;", toCatLevel(squelch, 127));
+    if(volume != state.lastVolume) stream.printf("AG0%03u;", scaleLevel(volume, 63, 255));
+    if(squelch != state.lastSquelch) stream.printf("SQ0%03u;", scaleLevel(squelch, 127, 255));
   }
   state.lastFrequencyA = frequencyA;
   state.lastFrequencyB = frequencyB;
@@ -121,8 +111,8 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
       return false;
     case Id::Volume:
     {
-      if(read) { stream.printf("AG0%03u;", toCatLevel(volume, 63)); return false; }
-      const int target = fromCatLevel(command.value, 63);
+      if(read) { stream.printf("AG0%03u;", scaleLevel(volume, 63, 255)); return false; }
+      const int target = scaleLevel(command.value, 255, 63);
       if(target == volume) return false;
       doVolume(target - volume);
       return true;
@@ -130,8 +120,8 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
     case Id::Squelch:
     {
       const int level = currentSquelch[currentMode] & 0x7f;
-      if(read) { stream.printf("SQ0%03u;", toCatLevel(level, 127)); return false; }
-      const int target = fromCatLevel(command.value, 127);
+      if(read) { stream.printf("SQ0%03u;", scaleLevel(level, 127, 255)); return false; }
+      const int target = scaleLevel(command.value, 255, 127);
       if(target == level) return false;
       doSquelch(target - level); // Preserve the RSSI/SNR selection bit.
       return true;

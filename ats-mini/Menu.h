@@ -120,6 +120,9 @@ VfoState captureVfo();
 VfoState getVfo(uint8_t index);
 bool selectVfo(uint8_t index);
 void copyVfo();
+// Apply a frequency in the current band and refresh station information.
+// Callers handle validation, VFO bookkeeping and saving preferences.
+bool applyFrequency(uint32_t freq);
 // A preferred mode selects bands with that default mode and applies it before tuning.
 bool setVfoFrequency(uint8_t index, uint32_t freq, int8_t preferredMode = -1);
 bool setMode(uint8_t mode);

@@ -23,12 +23,7 @@ static bool remoteSetFrequency(Stream& stream, uint32_t freqHz)
   const Band *band = getCurrentBand();
   if(freqHz < band->minimumFreq || freqHz > band->maximumFreq)
     return remoteShowError(stream, "Frequency is out of range for the current band");
-  if(!updateFrequency(freqHz, false)) return false;
-
-  clearStationInfo();
-  identifyFrequency(currentFrequency);
-
-  return true;
+  return applyFrequency(freqHz);
 }
 
 static void remoteGetMemories(Stream& stream)
