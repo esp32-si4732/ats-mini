@@ -5,7 +5,7 @@ Remote control has two parts:
 * **Transport** - the connection used to reach the receiver.
 * **Protocol** - the set of commands or button events carried over that connection.
 
-The receiver currently supports three transports: **USB Serial**, **TCP over Wi-Fi**, and **Bluetooth Low Energy**. Available protocols are **Ad hoc**, **Kenwood CAT**, **FM-DX**, and **Bluetooth HID**.
+The receiver currently supports three transports: **USB Serial**, **TCP over Wi-Fi**, and **Bluetooth Low Energy**. Available protocols are **Ad hoc**, **Kenwood TS-480 CAT**, **FM-DX**, and **Bluetooth HID**.
 
 ## Transports
 
@@ -22,7 +22,7 @@ For CAT software, select `Settings -> USB Port -> CAT TS-480` and choose **Kenwo
 
 Enable `Settings -> TCP Port -> Ad hoc` and select `AP Only`, `AP+Connect`, or `Connect` under `Settings -> Wi-Fi`. TCP Port defaults to `Off`, and its setting is saved across restarts. Enabling TCP does not enable Wi-Fi automatically; `Off` and `Sync Only` Wi-Fi modes do not provide a persistent connection.
 
-For Kenwood CAT, select `Settings -> TCP Port -> CAT TS-480` instead. Both protocols use TCP port **60000**.
+For Kenwood TS-480 CAT, select `Settings -> TCP Port -> CAT TS-480` instead. Both protocols use TCP port **60000**.
 
 Connect to `atsmini.local` (or the receiver's IP address) on TCP port **60000**. On Linux or macOS, use [socat](https://www.dest-unreach.org/socat/):
 
@@ -41,7 +41,7 @@ Switching TCP Port to Off, stopping Wi-Fi, or entering CPU Sleep closes the conn
 Enable `Settings -> Bluetooth` to use Bluetooth LE in one of these modes:
 
 * **Ad hoc** - uses the same remote-control protocol as USB Serial, but over BLE.
-* **CAT TS-480** - uses Kenwood CAT over the same BLE serial service as Ad hoc.
+* **CAT TS-480** - uses Kenwood TS-480 CAT over the same BLE serial service as Ad hoc.
 * **FM-DX** - controls the receiver and reports signal strength and RDS over BLE serial.
 * **HID** - lets the receiver connect to supported Bluetooth remotes and keyboards.
 * **Unpair All** - clears all saved Bluetooth bonds, then switches Bluetooth to Off.
@@ -205,7 +205,7 @@ echo -n c | socat -t 120 -T5 stdio TCP4:atsmini.local:60000,connect-timeout=5 > 
 
 The `-t 120` option allows up to two minutes to receive the screenshot after the command input ends; `-T5` exits sooner after five seconds without data.
 
-### Kenwood CAT protocol
+### Kenwood TS-480 CAT protocol
 
 Select **CAT TS-480** under `Settings -> USB Port`, `TCP Port`, or `Bluetooth`. In the application, choose **Kenwood TS-480** or **TS-480SAT**, with split and CAT PTT disabled. End each command with `;`.
 
