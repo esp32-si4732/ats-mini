@@ -128,7 +128,7 @@ The `Config` page lets you set the UTC date/time manually or from the browser, a
 
 * `Off Timer`: changing the duration restarts its countdown; saving the same duration leaves it running.
 * `Half-step Encoder`: leave it off for the original EC11 20C20P encoder (20 clicks, 20 pulses), and enable it for an EC11 30C15P encoder (30 clicks, 15 pulses). Half-step mode is also required for the LILYGO T-Embed SI4732 hardware variant. See [discussion #87](https://github.com/esp32-si4732/ats-mini/discussions/87) for more information.
-* `Audio Clamp`: disable it for receivers without an audio clamp circuit to suppress clicks when muting or changing bands or modes. Leave it enabled for receivers with the circuit and for LILYGO T-Embed SI4732.
+* `Audio Clamp`: disable it on receivers without an audio clamp circuit to help suppress clicks when changing bands or modes. Leave it enabled for receivers with the circuit. On LILYGO T-Embed SI4732 it defaults to disabled; the receiver uses amplifier muting regardless of this setting.
 * `Splash Screen`: upload or delete an optional [splash image](_static/splash-outdoor.png) shown when the receiver starts.
 
 Wi-Fi and Bluetooth LE TX power can be changed only on the `Config` page, under Power. The defaults are 17 dBm for Wi-Fi and 0 dBm for Bluetooth LE. Changes apply immediately and are saved across restarts. Lower power reduces range and may disconnect remote controls or the web interface.

@@ -126,17 +126,16 @@ void setup()
   pinMode(ENCODER_PIN_A, INPUT_PULLUP);
   pinMode(ENCODER_PIN_B, INPUT_PULLUP);
 
-  // Initially disable the audio amplifier until the SI4732 has been setup,
-  // if the target board exposes a separate amplifier enable pin.
-  if(PIN_AMP_EN >= 0)
-  {
-    pinMode(PIN_AMP_EN, OUTPUT);
-    digitalWrite(PIN_AMP_EN, LOW);
-  }
+  // Keep the amplifier off during radio initialization.
+  pinMode(PIN_AMP_EN, OUTPUT);
+  digitalWrite(PIN_AMP_EN, !AMP_ENABLE_LEVEL);
 
   // Firmware owns the mute pin so library power-up cannot release it
-  pinMode(AUDIO_MUTE, OUTPUT);
-  digitalWrite(AUDIO_MUTE, LOW); // Keep inactive until the hardware setting is loaded.
+  if(AUDIO_MUTE >= 0)
+  {
+    pinMode(AUDIO_MUTE, OUTPUT);
+    digitalWrite(AUDIO_MUTE, LOW); // Keep inactive until the hardware setting is loaded.
+  }
 
   // Enable SI4732 VDD
   pinMode(PIN_POWER_ON, OUTPUT);
@@ -231,7 +230,7 @@ void setup()
     while(digitalRead(ENCODER_PUSH_BUTTON)==LOW) delay(100);
   }
 
-  digitalWrite(AUDIO_MUTE, audioClamp ? HIGH : LOW);
+  if(AUDIO_MUTE >= 0) digitalWrite(AUDIO_MUTE, audioClamp ? HIGH : LOW);
 
   // Start a fresh countdown using the configured duration.
   offTimerRestart();
@@ -242,9 +241,8 @@ void setup()
   // If loading bands fails, save default bands
   if(!prefsLoad(SAVE_BANDS|SAVE_VERIFY)) prefsSave(SAVE_BANDS);
 
-  // Audio Amplifier Enable. G8PTN: Added
-  // After the SI4732 has been setup, enable the audio amplifier
-  if(PIN_AMP_EN >= 0) digitalWrite(PIN_AMP_EN, HIGH);
+  // Boards with a separate clamp pin can enable the amplifier before tuning.
+  if(AUDIO_MUTE >= 0) digitalWrite(PIN_AMP_EN, AMP_ENABLE_LEVEL);
 
   patchesInit();
 
@@ -536,7 +534,7 @@ void showFrequencySeek(uint16_t freq)
 bool seekStation(bool up)
 {
   if(currentMode != FM && currentMode != AM) return false;
-  muteOn(MUTE_TEMP, true, !audioClamp);
+  muteOn(MUTE_TEMP, true);
   clearStationInfo();
   rssi = snr = 0;
 
@@ -554,7 +552,7 @@ bool seekStation(bool up)
 
   clearStationInfo();
   identifyFrequency(currentFrequency);
-  muteOn(MUTE_TEMP, false, !audioClamp);
+  muteOn(MUTE_TEMP, false);
   return true;
 }
 
@@ -567,7 +565,7 @@ bool doSeek(int16_t enc, int16_t enca)
   if(!scheduleSeek && !isSSB()) return seekStation(enc > 0);
 
   // Silence seek audio using the configured hardware mute method.
-  muteOn(MUTE_TEMP, true, !audioClamp);
+  muteOn(MUTE_TEMP, true);
   if(!scheduleSeek)
   {
     updateFrequency(currentFrequency + (int64_t)enca * getCurrentStep()->step, true);
@@ -591,7 +589,7 @@ bool doSeek(int16_t enc, int16_t enca)
   // Check for named frequencies
   identifyFrequency(currentFrequency);
   // Will need a redraw
-  muteOn(MUTE_TEMP, false, !audioClamp);
+  muteOn(MUTE_TEMP, false);
   return(true);
 }
 

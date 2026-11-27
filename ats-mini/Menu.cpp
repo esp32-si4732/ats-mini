@@ -233,7 +233,7 @@ const char *const fmStereoDesc[] = { "Auto", "Mono" };
 
 int getTotalFMStereoModes() { return(ITEM_COUNT(fmStereoDesc)); }
 
-bool audioClamp = true;
+bool audioClamp = AUDIO_MUTE >= 0;
 
 uint8_t dspPatchesIdx = DSP_PATCHES_DEFAULT;
 
@@ -1553,7 +1553,7 @@ void selectBand(uint8_t idx, bool drawLoadingPatch)
 {
   // Silence clicks during reconfiguration using the configured hardware mute method.
   // https://github.com/esp32-si4732/ats-mini/discussions/103
-  muteOn(MUTE_TEMP, true, !audioClamp);
+  muteOn(MUTE_TEMP, true);
 
   // Set band and mode
   bandIdx = min(idx, LAST_ITEM(bands));
@@ -1577,7 +1577,7 @@ void selectBand(uint8_t idx, bool drawLoadingPatch)
   // Set default digit position based on the current step
   resetFreqInputPos();
 
-  muteOn(MUTE_TEMP, false, !audioClamp);
+  muteOn(MUTE_TEMP, false);
 }
 
 //

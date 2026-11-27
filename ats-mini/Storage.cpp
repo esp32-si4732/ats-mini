@@ -312,7 +312,7 @@ bool prefsLoad(uint32_t items)
     currentSquelch[AM]  = (squelch >> 24) & 0xff;
     FmRegionIdx    = prefs.getUChar("FmRegion", FmRegionIdx);   // FM region
     fmStereoIdx    = prefs.getUChar("FmStereo", fmStereoIdx);   // FM stereo mode
-    audioClamp     = prefs.getBool("AudioClamp", true);        // Hardware audio clamp present
+    audioClamp     = prefs.getBool("AudioClamp", AUDIO_MUTE >= 0);        // Hardware audio clamp present
     autoAntennaCapacitor = prefs.getBool("AutoAntCap", false);
     dspPatchesIdx  = prefs.getUChar("DSPPatchset", DSP_PATCHES_DEFAULT); // Uploaded patch set
     uiLayoutIdx    = prefs.getUChar("UILayout", uiLayoutIdx);   // UI Layout

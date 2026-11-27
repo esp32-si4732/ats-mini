@@ -38,11 +38,11 @@ uint16_t offTimerRemainingMinutes()
   return (offTimerRemainingUs() + 59999999) / 60000000;
 }
 
-static void holdOutputLow(int pin)
+static void holdOutput(int pin, int level)
 {
   if(pin < 0) return;
   pinMode(pin, OUTPUT);
-  digitalWrite(pin, LOW);
+  digitalWrite(pin, level);
   gpio_hold_en((gpio_num_t)pin);
 }
 
@@ -59,9 +59,9 @@ void receiverShutdown()
 
   // Keep the receiver supply, amplifier, and backlight off in deep sleep.
   ledcDetach(PIN_LCD_BL);
-  holdOutputLow(PIN_LCD_BL);
-  holdOutputLow(PIN_AMP_EN);
-  holdOutputLow(PIN_POWER_ON);
+  holdOutput(PIN_LCD_BL, LOW);
+  holdOutput(PIN_AMP_EN, !AMP_ENABLE_LEVEL);
+  holdOutput(PIN_POWER_ON, LOW);
   gpio_deep_sleep_hold_en();
 
   // Discard both the encoder wake and any pending light-sleep timer wake.
@@ -171,92 +171,36 @@ const char *getMACAddress()
 //
 bool muteOn(uint8_t mode, int x, bool muteAmp)
 {
-  // Current mute status
+  static bool manual = false;
+  static bool squelch = false;
   static bool muted = false;
 
-  // Current squelch status
-  static bool squelched = false;
+  if(x==0 || x==1)
+  {
+    if(mode == MUTE_MAIN) manual = x;
+    if(mode == MUTE_SQUELCH) squelch = x;
 
-  // Effective mute status
-  static bool status = false;
+    bool next = manual || squelch;
+    if(mode == MUTE_FORCE) next = x;
+    if(mode == MUTE_TEMP && x) next = true;
 
-  bool unmute = false;
-  bool mute = false;
-
-  if(x==1) {
-    status = true;
-    switch(mode) {
-    case MUTE_FORCE:
-      mute = true;
-      break;
-    case MUTE_MAIN:
-      if(!muted && !squelched) {
-        mute = true;
-      }
-      muted = true;
-      break;
-    case MUTE_SQUELCH:
-      if(!muted && !squelched) {
-        mute = true;
-      }
-      squelched = true;
-      break;
-    case MUTE_TEMP:
-      // Reconfiguration can reset the chip mute even when already muted.
-      mute = true;
-      break;
-    }
-  } else if(x==0) {
-    status = false;
-    switch(mode) {
-    case MUTE_FORCE:
-      unmute = true;
-      break;
-    case MUTE_MAIN:
-      if(muted && !squelched) {
-        unmute = true;
-      }
-      muted = false;
-      break;
-    case MUTE_SQUELCH:
-      if(!muted && squelched) {
-        unmute = true;
-      }
-      squelched = false;
-      break;
-    case MUTE_TEMP:
-      status = muted || squelched;
-      unmute = true;
-      break;
+    // Reconfiguration can reset chip mute. Always reapply it for temporary and forced mutes.
+    if(next != muted || mode == MUTE_TEMP || mode == MUTE_FORCE)
+    {
+      muted = next;
+      const bool hasClamp = AUDIO_MUTE >= 0 && audioClamp;
+      const bool ampOff = muted && (muteAmp || !hasClamp);
+      if(ampOff) digitalWrite(PIN_AMP_EN, !AMP_ENABLE_LEVEL);
+      if(AUDIO_MUTE >= 0) digitalWrite(AUDIO_MUTE, muted && hasClamp ? HIGH : LOW);
+      delay(50);
+      rx.setAudioMute(muted);
+      if(!ampOff) digitalWrite(PIN_AMP_EN, AMP_ENABLE_LEVEL);
     }
   }
 
-  if(mute) {
-    if(muteAmp && PIN_AMP_EN >= 0) digitalWrite(PIN_AMP_EN, LOW);
-    if(audioClamp) digitalWrite(AUDIO_MUTE, HIGH);
-    delay(50);
-    rx.setAudioMute(true);
-  }
-
-  if(unmute) {
-    // Restore chip mute before enabling the amplifier.
-    if(audioClamp) digitalWrite(AUDIO_MUTE, status ? HIGH : LOW);
-    delay(50);
-    rx.setAudioMute(status);
-    // Enable audio amplifier to restore speaker output
-    if(muteAmp && PIN_AMP_EN >= 0) digitalWrite(PIN_AMP_EN, HIGH);
-  }
-
-  switch(mode) {
-  case MUTE_MAIN:
-    return muted;
-  case MUTE_SQUELCH:
-    return squelched;
-  case MUTE_FORCE:
-  case MUTE_TEMP:
-  default:
-    return status;
-  }
+  if(mode == MUTE_MAIN) return manual;
+  if(mode == MUTE_SQUELCH) return squelch;
+  return muted;
 }
 
 //

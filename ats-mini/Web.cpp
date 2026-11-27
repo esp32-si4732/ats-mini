@@ -203,8 +203,12 @@ bool webTick()
       bleModeIdx = configSettings.bleMode;
       bleInit(bleModeIdx);
     }
-    audioClamp = configSettings.clamp;
-    digitalWrite(AUDIO_MUTE, audioClamp && (muteOn(MUTE_MAIN) || muteOn(MUTE_SQUELCH)));
+    if(audioClamp != configSettings.clamp)
+    {
+      audioClamp = configSettings.clamp;
+      // Switch hardware mute methods if the receiver is currently muted.
+      if(AUDIO_MUTE >= 0 && muteOn(MUTE_FORCE)) muteOn(MUTE_FORCE, true);
+    }
     if(autoAntennaCapacitor != configSettings.autoCapacitor)
     {
       autoAntennaCapacitor = configSettings.autoCapacitor;
