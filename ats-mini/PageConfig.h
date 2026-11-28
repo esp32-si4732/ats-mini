@@ -35,6 +35,10 @@ static const char pageConfig[] PROGMEM = R"HTML(<H1>{{title}}</H1>
       <BR><SMALL>Receiver reads {{battery_voltage}} V. Unplug USB and enter a multimeter reading (3.00–4.20 V) to calibrate. Enter 0 to restore the default.</SMALL>
     </TD></TR>
     <TR><TH COLSPAN="2" CLASS="HEADING">Connectivity</TH></TR>
+    <TR><TD CLASS="LABEL"><LABEL FOR="receivername">Receiver Name</LABEL></TD><TD>
+      <INPUT TYPE="text" ID="receivername" NAME="receivername" VALUE="{{receiver_name}}" PLACEHOLDER="{{default_name}}" MAXLENGTH="{{name_max}}" PATTERN="[A-Za-z0-9]([A-Za-z0-9 \-]*[A-Za-z0-9])?">
+      <BR><SMALL>Wi-Fi AP, mDNS and Bluetooth. Use up to {{name_max}} letters (A–Z, a–z), digits, spaces or hyphens. Start and end with a letter or digit. Spaces become hyphens in mDNS. Clear for {{default_name}}. Applies after restart. {{name_notice}}</SMALL>
+    </TD></TR>
     <TR><TD CLASS="LABEL">USB Mode</TD><TD><SELECT NAME="usbmode">{{{usb_options}}}</SELECT></TD></TR>
     <TR><TD CLASS="LABEL">TCP Mode</TD><TD><SELECT NAME="tcpmode">{{{tcp_options}}}</SELECT><BR><SMALL>Listens on port 60000; requires Wi-Fi</SMALL></TD></TR>
     <TR><TD CLASS="LABEL">Bluetooth Mode</TD><TD><SELECT NAME="blemode">{{{ble_options}}}</SELECT></TD></TR>

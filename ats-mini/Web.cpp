@@ -468,6 +468,10 @@ void webSetConfig(AsyncWebServerRequest *request)
      !webConfigNumber(request, "theme", themeIndex, 0, getTotalThemes() - 1))
     return request->send(400, "text/plain", "Invalid configuration value. Reload the Config page and try again.");
 
+  auto *nameParam = request->getParam("receivername", true);
+  if(nameParam && !receiverNameValid(nameParam->value()))
+    return request->send(400, "text/plain", "Use up to 16 ASCII letters, digits, spaces or hyphens for the receiver name. Start and end with a letter or digit.");
+
   float factor = 0; // Preserve the current or pending factor on an ordinary save.
   if(request->hasParam("batteryvoltage", true))
   {
@@ -500,43 +504,36 @@ void webSetConfig(AsyncWebServerRequest *request)
     }
   }
 
-  if(request->hasParam("deletesplash", true))
+  bool deleteSplash = request->hasParam("deletesplash", true);
+  auto *upload = request->getParam("splash", true, true);
+  bool installSplash = !deleteSplash && upload && !upload->value().isEmpty();
+  if(installSplash)
   {
-    LittleFS.remove(SPLASH_TEMP_PATH);
-    LittleFS.remove(SPLASH_PATH);
+    SplashUploadState *state = static_cast<SplashUploadState *>(request->_tempObject);
+    if(state && state->tooLarge)
+      return request->send(413, "text/plain", "The splash image must not exceed 512 KB.");
+
+    if(!upload->value().endsWith(".png"))
+      return request->send(400, "text/plain", "The splash image filename must end in .png.");
+
+    if(!LittleFS.exists(SPLASH_TEMP_PATH))
+      return request->send(500, "text/plain", "The splash image could not be stored.");
+
+    String error = splashValidate();
+    if(!error.isEmpty())
+      return request->send(400, "text/plain", error);
   }
-  else if(request->hasParam("splash", true, true))
+
+  if(nameParam && !prefsSaveReceiverName(nameParam->value()))
+    return request->send(500, "text/plain", "Could not save the receiver name.");
+
+  if((deleteSplash && LittleFS.exists(SPLASH_PATH) && !LittleFS.remove(SPLASH_PATH)) ||
+     (installSplash && !LittleFS.rename(SPLASH_TEMP_PATH, SPLASH_PATH)))
   {
-    String filename = request->getParam("splash", true, true)->value();
-
-    if(filename != "")
-    {
-      SplashUploadState *state = static_cast<SplashUploadState *>(request->_tempObject);
-      if(state && state->tooLarge)
-        return request->send(413, "text/plain", "The splash image must not exceed 512 KB.");
-
-      if(!filename.endsWith(".png"))
-      {
-        LittleFS.remove(SPLASH_TEMP_PATH);
-        return request->send(400, "text/plain", "The splash image filename must end in .png.");
-      }
-
-      if(!LittleFS.exists(SPLASH_TEMP_PATH))
-        return request->send(500, "text/plain", "The splash image could not be stored.");
-
-      String error = splashValidate();
-      if(error != "")
-      {
-        LittleFS.remove(SPLASH_TEMP_PATH);
-        return request->send(400, "text/plain", error);
-      }
-
-      if(!LittleFS.rename(SPLASH_TEMP_PATH, SPLASH_PATH))
-      {
-        LittleFS.remove(SPLASH_TEMP_PATH);
-        return request->send(500, "text/plain", "The splash image could not be installed.");
-      }
-    }
+    String error = deleteSplash? "The splash image could not be deleted." : "The splash image could not be installed.";
+    if(nameParam) error += " The receiver name was saved.";
+    error += " Other settings were not applied.";
+    return request->send(500, "text/plain", error);
   }
 
   {
@@ -716,7 +713,7 @@ static const String webRadioPage()
   else
   {
     ip = WiFi.softAPIP().toString();
-    ssid = String(RECEIVER_NAME);
+    ssid = receiverName;
   }
 
   return webPage(pageStatus, pageStatusTitle, {
@@ -908,8 +905,19 @@ const String webConfigPage()
   }
   String splashResolution = String(spr.width()) + "x" + String(spr.height());
 
+  String savedName = prefsReceiverName();
+  String nextName = savedName.isEmpty()? String(RECEIVER_NAME) : savedName;
+  String nameNotice;
+  if(nextName != receiverName)
+  {
+    nameNotice = "After restart, open " + receiverHostname(nextName) + ".local.";
+    if(wifiModeIdx == NET_AP_ONLY || wifiModeIdx == NET_AP_CONNECT)
+      nameNotice += " Wi-Fi access point: " + nextName + ".";
+  }
+
   return webPage(pageConfig, pageConfigTitle, {
-    {"title", pageConfigTitle},
+    {"title", pageConfigTitle}, {"receiver_name", savedName}, {"name_notice", nameNotice},
+    {"default_name", RECEIVER_NAME}, {"name_max", String(RECEIVER_NAME_MAX)},
     {"battery_voltage", String(webBatteryVoltage(), 2)},
     {"brightness", String(brightness)}, {"sleep_timer", String(sleepTimer)},
     {"off_timer", String(offTimer)}, {"audio_clamp", clamp? "CHECKED" : ""},

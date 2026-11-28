@@ -13,6 +13,8 @@
 #define SAVE_ALL      (SAVE_SETTINGS|SAVE_BANDS|SAVE_MEMORIES|SAVE_VERIFY)
 
 extern Preferences prefs;
+String prefsReceiverName();
+bool prefsSaveReceiverName(const String &name);
 
 void prefsTickTime();
 void prefsInvalidate();

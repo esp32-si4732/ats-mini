@@ -13,6 +13,23 @@
 // Preferences saved here
 Preferences prefs;
 
+String prefsReceiverName()
+{
+  Preferences network;
+  char name[RECEIVER_NAME_MAX + 1] = {};
+  if(network.begin("network", true, STORAGE_PARTITION) && network.isKey("receivername"))
+    network.getString("receivername", name, sizeof(name));
+  return receiverNameValid(name)? String(name) : String();
+}
+
+bool prefsSaveReceiverName(const String &name)
+{
+  Preferences network;
+  if(!network.begin("network", false, STORAGE_PARTITION)) return false;
+  if(name.isEmpty()) return !network.isKey("receivername") || network.remove("receivername");
+  return network.putString("receivername", name) == name.length();
+}
+
 static uint32_t itIsTimeToSave = 0;       // Preferences to save, or 0 for none
 static bool savingPrefsFlag    = false;   // TRUE: Saving preferences
 static uint32_t storeTime      = millis();

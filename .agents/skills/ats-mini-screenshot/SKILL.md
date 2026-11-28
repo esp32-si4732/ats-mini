@@ -26,7 +26,8 @@ printf C | socat -t 30 -T 10 - /dev/cu.usbmodem14401,echo=0,raw,ispeed=115200,os
 ```
 
 For TCP, replace the USB address and its options with
-`TCP4:atsmini.local:60000,connect-timeout=5`.
+`TCP4:ats-mini.local:60000,connect-timeout=5`.
+For a renamed receiver, substitute its configured mDNS name or IP address.
 The pipeline is normally silent; wait for completion before retrying.
 
 Check command results and inspect the PNG at native resolution. If capture is

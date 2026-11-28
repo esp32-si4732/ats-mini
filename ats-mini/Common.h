@@ -305,6 +305,10 @@ void bleApplyPower();
 // Network.cpp
 int8_t getWiFiStatus();
 char *getWiFiIPAddress();
+static constexpr size_t RECEIVER_NAME_MAX = 16;
+extern String receiverName;
+String receiverHostname(String name);
+bool receiverNameValid(const String &name);
 void netInit(uint8_t netMode);
 void netStop();
 bool ntpIsAvailable();

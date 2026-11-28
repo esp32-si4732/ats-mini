@@ -42,6 +42,27 @@ bool wifiApplyPower()
   return esp_wifi_set_max_tx_power(powerQuarterDbm) == ESP_OK;
 }
 
+String receiverName;
+
+String receiverHostname(String name)
+{
+  name.toLowerCase();
+  name.replace(' ', '-');
+  return name;
+}
+
+bool receiverNameValid(const String &name)
+{
+  if(name.length() > RECEIVER_NAME_MAX) return false;
+  for(size_t i = 0; i < name.length(); ++i)
+  {
+    char c = name[i];
+    if((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) continue;
+    if((c != '-' && c != ' ') || i == 0 || i + 1 == name.length()) return false;
+  }
+  return true;
+}
+
 enum class NetState : uint8_t { Idle, Scanning, Probing, Connecting, Retry, Online };
 static NetState netState = NetState::Idle;
 static uint8_t activeNetMode = NET_OFF;
@@ -69,7 +90,6 @@ static uint8_t probeNetwork = 0;
 //
 // Access Point (AP) mode settings
 //
-static const char *apSSID    = RECEIVER_NAME;
 static const char *apPWD     = 0;       // No password
 static const int   apChannel = 10;      // WiFi channel number (1..13)
 static const bool  apHideMe  = false;   // TRUE: disable SSID broadcast
@@ -303,7 +323,7 @@ void netInit(uint8_t netMode)
   if(netMode != NET_SYNC)
   {
     webInit();
-    MDNS.begin("atsmini");
+    MDNS.begin(receiverHostname(receiverName));
     MDNS.addService("http", "tcp", 80);
   }
 
@@ -319,7 +339,7 @@ void netInit(uint8_t netMode)
     wifiStartScan();
   }
   else
-    statusShow("Use Access Point " RECEIVER_NAME, "IP : 10.1.1.1 or atsmini.local");
+    statusShow(("Use Access Point " + receiverName).c_str(), ("IP : 10.1.1.1 or " + receiverHostname(receiverName) + ".local").c_str());
 }
 
 bool ntpIsAvailable()
@@ -355,7 +375,7 @@ static void wifiInitAP()
   IPAddress subnet(255, 255, 255, 0);
 
   // Start as access point (AP)
-  WiFi.softAP(apSSID, apPWD, apChannel, apHideMe, apClients);
+  WiFi.softAP(receiverName.c_str(), apPWD, apChannel, apHideMe, apClients);
   WiFi.softAPConfig(ip, gateway, subnet);
 }
 
@@ -445,7 +465,7 @@ static void wifiConnected(uint32_t now)
     statusShow("Synchronizing time...", nullptr, 0);
   else
     statusShow(("Connected to WiFi network (" + WiFi.SSID() + ")").c_str(),
-               ("IP : " + WiFi.localIP().toString() + " or atsmini.local").c_str());
+               (WiFi.localIP().toString() + " or " + receiverHostname(receiverName) + ".local").c_str());
 }
 
 static void wifiConnectionFailed()
@@ -460,7 +480,7 @@ static void wifiConnectionFailed()
     WiFi.scanDelete();
   }
   if(activeNetMode == NET_AP_CONNECT)
-    statusShow("No WiFi connection", "Use Access Point " RECEIVER_NAME " at 10.1.1.1");
+    statusShow("No WiFi connection", ("AP: " + receiverName + " at 10.1.1.1").c_str());
   else
     statusShow("No WiFi connection");
 }

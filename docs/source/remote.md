@@ -24,10 +24,10 @@ Enable `Settings -> TCP Port -> Ad hoc` and select `AP Only`, `AP+Connect`, or `
 
 For Kenwood TS-480 CAT, select `Settings -> TCP Port -> CAT TS-480` instead. Both protocols use TCP port **60000**.
 
-Connect to `atsmini.local` (or the receiver's IP address) on TCP port **60000**. On Linux or macOS, use [socat](https://www.dest-unreach.org/socat/):
+Connect to `ats-mini.local` (or the receiver’s configured mDNS name or IP address) on TCP port **60000**. On Linux or macOS, use [socat](https://www.dest-unreach.org/socat/):
 
 ```shell
-socat -,rawer,escape=0x1d TCP4:atsmini.local:60000
+socat -,rawer,escape=0x1d TCP4:ats-mini.local:60000
 ```
 
 Keystrokes are sent immediately, without pressing Enter. Press **Ctrl+]** to exit.
@@ -63,7 +63,7 @@ The following example commands are primarily for **Linux** and **macOS**:
 uv tool run --from ble-serial ble-scan -s 6E400001-B5A3-F393-E0A9-E50E24DCCA9E
 ```
 
-Example output:
+Example output with the default receiver name (`ATS-Mini`). A renamed receiver appears under its configured name.
 
 ```text
 Started general BLE scan
@@ -193,14 +193,14 @@ The `c` command sends a BMP file directly, using about half as much data:
 echo -n c | socat -T5 stdio /dev/cu.usbmodem14401,echo=0,raw > /tmp/screenshot.bmp
 ```
 
-Over **TCP**, enable the TCP Ad hoc transport as described above, then use either command (replace `atsmini.local` with the receiver's IP address if needed):
+Over **TCP**, enable the TCP Ad hoc transport as described above, then use either command (replace `ats-mini.local` with the configured mDNS name or the receiver’s IP address if needed):
 
 ```shell
 # Hex screenshot
-echo -n C | socat -t 120 -T5 stdio TCP4:atsmini.local:60000,connect-timeout=5 | xxd -r -p > /tmp/screenshot.bmp
+echo -n C | socat -t 120 -T5 stdio TCP4:ats-mini.local:60000,connect-timeout=5 | xxd -r -p > /tmp/screenshot.bmp
 
 # Binary screenshot
-echo -n c | socat -t 120 -T5 stdio TCP4:atsmini.local:60000,connect-timeout=5 > /tmp/screenshot.bmp
+echo -n c | socat -t 120 -T5 stdio TCP4:ats-mini.local:60000,connect-timeout=5 > /tmp/screenshot.bmp
 ```
 
 The `-t 120` option allows up to two minutes to receive the screenshot after the command input ends; `-T5` exits sooner after five seconds without data.

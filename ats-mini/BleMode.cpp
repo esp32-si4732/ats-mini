@@ -108,7 +108,7 @@ void bleInit(uint8_t bleMode)
     // The BLE store is initialized lazily, so initialize it even when the
     // receiver was previously in Off mode.
     if (!BLEDevice::getInitialized())
-      BLEDevice::init(RECEIVER_NAME);
+      BLEDevice::init(receiverName.c_str());
 
     if (BLEDevice::getInitialized())
       ble_store_clear();
@@ -126,10 +126,10 @@ void bleInit(uint8_t bleMode)
     case BLE_ADHOC:
     case BLE_KENWOOD:
     case BLE_FMDX:
-      BLESerial.begin(RECEIVER_NAME);
+      BLESerial.begin(receiverName.c_str());
       break;
     case BLE_HID:
-      BLEHid.begin(RECEIVER_NAME);
+      BLEHid.begin(receiverName.c_str());
       break;
   }
 }

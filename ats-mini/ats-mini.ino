@@ -267,6 +267,9 @@ void setup()
   attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_A), rotaryEncoder, CHANGE);
   attachInterrupt(digitalPinToInterrupt(ENCODER_PIN_B), rotaryEncoder, CHANGE);
 
+  receiverName = prefsReceiverName();
+  if(receiverName.isEmpty()) receiverName = RECEIVER_NAME;
+
   // Connect WiFi, if necessary
   netInit(wifiModeIdx);
 
