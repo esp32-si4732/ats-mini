@@ -4,6 +4,32 @@ The user manual is available at <https://esp32-si4732.github.io/ats-mini/manual.
 
 <!-- towncrier release notes start -->
 
+## 2.47 (2026-11-29)
+
+
+### Added
+
+- Add CAT TS-480 mode over USB, TCP, and Bluetooth to control tuning, reception mode, volume, squelch, and VFO A/B, with signal strength and automatic status reporting.
+- Add Wi-Fi and Bluetooth transmit power settings to the web interface.
+- Add a Capacitor toggle to the receiver's Settings menu, sharing the automatic antenna capacitor setting with the Wi-Fi Config page ([discussion #409](https://github.com/esp32-si4732/ats-mini/discussions/409)).
+- Added FM-DX control over USB, TCP, and Bluetooth, with FM/AM tuning and seeking, signal strength and RDS reports, and spectrum scans. See [discussion #381](https://github.com/esp32-si4732/ats-mini/discussions/381).
+- Calibrate the battery ADC from the Wi-Fi Config page using a multimeter reading, or enter 0 to restore the default calibration.
+- Encoder acceleration option in the Settings menu and Wi-Fi Config page, enabled by default ([#378](https://github.com/esp32-si4732/ats-mini/discussions/378)).
+- Set the receiver’s Wi-Fi access point, mDNS and Bluetooth name under **Config → Connectivity**. The default mDNS address changes from `atsmini.local` to `ats-mini.local`.
+
+
+### Changed
+
+- Fix speaker muting on LILYGO T-Embed SI4732 and default Audio Clamp to Absent.
+- Turn off the amplifier during all mute operations when Audio Clamp is disabled.
+- Zoom Menu now shows menu and info panel text in uppercase, except for memory slot names.
+
+
+### Fixed
+
+- Fix Bluetooth HID seeking sometimes stopping immediately on the same frequency.
+- Fix crashes when rapidly refreshing the web configuration pages.
+
 ## 2.46 (2026-11-18)
 
 
