@@ -6,7 +6,7 @@
 #define MENU_OFFSET_Y   18    // Menu vertical offset
 #define ALT_MENU_OFFSET_X    0    // Menu horizontal offset
 #define ALT_MENU_OFFSET_Y    0    // Menu vertical offset
-#define MENU_DELTA_X    10    // Menu width delta
+#define MENU_WIDTH      88    // Sidebar width including its border
 #define METER_OFFSET_X   0    // Meter horizontal offset
 #define METER_OFFSET_Y   0    // Meter vertical offset
 #define ALT_METER_OFFSET_X  75    // Meter horizontal offset
@@ -33,7 +33,7 @@
 #define BLE_OFFSET_Y     0    // BLE y offset
 
 void drawMessage(const char *msg);
-void drawZoomedMenu(const char *text, bool force = false);
+void drawZoomedMenu(const char *text);
 void drawScanGraphs(uint32_t freq); // Hz
 void drawScreen();
 

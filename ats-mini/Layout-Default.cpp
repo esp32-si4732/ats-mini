@@ -46,13 +46,13 @@ void drawLayoutDefault()
   // Show station or channel name, if present
   const char *stationName = getStationName();
   if(*stationName == 0xFF)
-    drawLongStationName(stationName + 1, MENU_OFFSET_X + 1 + 76 + MENU_DELTA_X + 2, RDS_OFFSET_Y);
+    drawLongStationName(stationName + 1, MENU_OFFSET_X + MENU_WIDTH + 2, RDS_OFFSET_Y);
   else if(*stationName)
     drawStationName(stationName, RDS_OFFSET_X, RDS_OFFSET_Y);
 
   // Draw left-side menu/info bar
   // @@@ FIXME: Frequency display (above) intersects the side bar!
-  drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y, MENU_DELTA_X);
+  drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y);
 
   // Draw S-meter
   drawSMeter(getStrength(rssi), METER_OFFSET_X, METER_OFFSET_Y);

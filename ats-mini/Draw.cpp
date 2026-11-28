@@ -86,18 +86,24 @@ bool drawStatus(int x, int y)
   return(false);
 }
 
+static void drawTextBox(const char *text)
+{
+  const int left = MENU_OFFSET_X + MENU_WIDTH + 2;
+  const int width = 176;
+  spr.fillSmoothRoundRect(left + 1, RDS_OFFSET_Y - 2, width - 2, 26, 4, TH.menu_bg);
+  spr.setTextDatum(TC_DATUM);
+  spr.setTextColor(TH.menu_item);
+  spr.drawString(text, left + width / 2, RDS_OFFSET_Y, FONT_LARGE);
+  spr.drawRoundRect(left, RDS_OFFSET_Y - 3, width, 28, 4, TH.menu_border);
+}
+
 //
 // Draw zoomed menu item
 //
-void drawZoomedMenu(const char *text, bool force)
+void drawZoomedMenu(const char *text)
 {
-  if (!zoomMenu && !force) return;
-
-  spr.fillSmoothRoundRect(RDS_OFFSET_X - 72 + 1, RDS_OFFSET_Y - 3 + 1, 152, 26, 4, TH.menu_bg);
-  spr.setTextDatum(TC_DATUM);
-  spr.setTextColor(TH.menu_item);
-  spr.drawString(text, RDS_OFFSET_X + 5, RDS_OFFSET_Y, FONT_LARGE);
-  spr.drawRoundRect(RDS_OFFSET_X - 72, RDS_OFFSET_Y - 3, 154, 28, 4, TH.menu_border);
+  if(!zoomMenu) return;
+  drawTextBox(text);
 }
 
 //
@@ -107,7 +113,7 @@ void drawMessage(const char *msg)
 {
   if(sleepOn()) return;
 
-  drawZoomedMenu(msg, true);
+  drawTextBox(msg);
   spr.pushSprite(0, 0);
 }
 

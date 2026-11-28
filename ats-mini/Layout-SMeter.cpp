@@ -194,7 +194,7 @@ void drawLayoutSmeter()
   // Show station or channel name, if present
   const char *stationName = getStationName();
   if(*stationName == 0xFF)
-    drawLongStationName(stationName + 1, MENU_OFFSET_X + 1 + 76 + MENU_DELTA_X + 2, RDS_OFFSET_Y);
+    drawLongStationName(stationName + 1, ALT_MENU_OFFSET_X + MENU_WIDTH + 2, RDS_OFFSET_Y);
   else if(*stationName)
     drawStationName(stationName, RDS_OFFSET_X, RDS_OFFSET_Y);
 
@@ -203,7 +203,7 @@ void drawLayoutSmeter()
 
   // Draw left-side menu/info bar
   // @@@ FIXME: Frequency display (above) intersects the side bar!
-  drawSideBar(currentCmd, ALT_MENU_OFFSET_X, ALT_MENU_OFFSET_Y, MENU_DELTA_X);
+  drawSideBar(currentCmd, ALT_MENU_OFFSET_X, ALT_MENU_OFFSET_Y);
 
   // Indicate FM pilot detection, unless the audio is pinned to mono
   drawAltStereoIndicator(ALT_STEREO_OFFSET_X, ALT_STEREO_OFFSET_Y,

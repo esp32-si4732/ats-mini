@@ -128,7 +128,7 @@ bool setVfoFrequency(uint8_t index, uint32_t freq, int8_t preferredMode = -1);
 bool setMode(uint8_t mode);
 
 uint8_t seekMode(bool toggle = false);
-void drawSideBar(uint16_t cmd, int x, int y, int sx);
+void drawSideBar(uint16_t cmd, int x, int y);
 bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca);
 void doSelectDigit(int16_t enc);
 bool clickHandler(uint16_t cmd, bool shortPress);
