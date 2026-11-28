@@ -866,7 +866,7 @@ const String webConfigPage()
     bleMode = configSettings.pending ? configSettings.bleMode : bleModeIdx;
     if(bleMode == BLE_UNPAIR_ALL) bleMode = BLE_OFF;
     wifiPowerDbm = configSettings.pending ? configSettings.wifiPowerDbm : ::wifiPowerDbm.load();
-    blePowerDbm = configSettings.pending ? configSettings.blePowerDbm : ::blePowerDbm.load();
+    blePowerDbm = configSettings.pending ? configSettings.blePowerDbm : ::blePowerDbm;
     clamp = configSettings.pending ? configSettings.clamp : audioClamp;
     autoCapacitor = configSettings.pending ? configSettings.autoCapacitor : autoAntennaCapacitor;
   }

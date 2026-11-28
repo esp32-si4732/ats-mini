@@ -292,7 +292,7 @@ extern const size_t wifiPowerCount;
 extern const BlePowerOption blePowerOptions[];
 extern const size_t blePowerCount;
 extern std::atomic<int8_t> wifiPowerDbm;
-extern std::atomic<int8_t> blePowerDbm;
+extern int8_t blePowerDbm;
 
 bool wifiPowerValid(int power);
 bool blePowerValid(int power);

@@ -20,7 +20,7 @@ const BlePowerOption blePowerOptions[] = {
 };
 const size_t blePowerCount = sizeof(blePowerOptions) / sizeof(blePowerOptions[0]);
 
-std::atomic<int8_t> blePowerDbm{BLE_POWER_DEFAULT_DBM};
+int8_t blePowerDbm = BLE_POWER_DEFAULT_DBM;
 
 bool blePowerValid(int power)
 {
@@ -32,9 +32,8 @@ bool blePowerValid(int power)
 void bleApplyPower()
 {
   if(!BLEDevice::getInitialized() || esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_ENABLED) return;
-  int8_t power = blePowerDbm.load();
   for(const auto &option : blePowerOptions)
-    if(option.dbm == power)
+    if(option.dbm == blePowerDbm)
     {
       BLEDevice::setPower(static_cast<esp_power_level_t>(option.level));
       return;
