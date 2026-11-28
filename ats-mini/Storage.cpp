@@ -204,6 +204,7 @@ void prefsSave(uint32_t items)
     prefs.putUChar("AmSoftMute",  AmSoftMuteIdx);  // AM soft mute
     prefs.putUChar("SsbSoftMute", SsbSoftMuteIdx); // SSB soft mute
     prefs.putUShort("Sleep",      currentSleep);   // Sleep delay
+    prefs.putFloat("BatteryFactor", batteryFactor);
     prefs.putUShort("OffTimer", offTimerMinutes);
     prefs.putUChar("Theme",       themeIdx);       // Color theme
     prefs.putUChar("RDSMode",     rdsModeIdx);     // RDS mode
@@ -293,6 +294,8 @@ bool prefsLoad(uint32_t items)
     AmSoftMuteIdx  = prefs.getUChar("AmSoftMute", AmSoftMuteIdx);   // AM soft mute
     SsbSoftMuteIdx = prefs.getUChar("SsbSoftMute", SsbSoftMuteIdx); // SSB soft mute
     currentSleep   = prefs.getUShort("Sleep", currentSleep);    // Sleep delay
+    float factor = prefs.getFloat("BatteryFactor", DEFAULT_BATTERY_FACTOR);
+    batteryFactor = isfinite(factor) && factor > 0 ? factor : DEFAULT_BATTERY_FACTOR;
     offTimerMinutes = prefs.getUShort("OffTimer", 0);
     themeIdx       = prefs.getUChar("Theme", themeIdx);         // Color theme
     rdsModeIdx     = prefs.getUChar("RDSMode", rdsModeIdx);     // RDS mode

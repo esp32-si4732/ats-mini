@@ -5,7 +5,6 @@
 #define VBAT_MON  4                 // GPIO04 -- Battery Monitor PIN
 
 #define BATT_ADC_READS          10  // ADC reads for average calculation (Maximum value = 16 to avoid rollover in average calculation)
-#define BATT_ADC_FACTOR      1.702  // ADC correction factor used for the battery monitor
 #define BATT_SOC_LEVEL1      3.680  // Battery SOC voltage for 25%
 #define BATT_SOC_LEVEL2      3.780  // Battery SOC voltage for 50%
 #define BATT_SOC_LEVEL3      3.880  // Battery SOC voltage for 75%
@@ -15,21 +14,36 @@
 // hysteresis (Default = Illegal state)
 static uint8_t batteryState = 255;
 
-// Current battery voltage
-static float batteryVolts = 4.0;
+float batteryFactor = DEFAULT_BATTERY_FACTOR;
 
-//
-// Measure and return battery voltage
-//
-float batteryMonitor()
+static float batteryReadADC()
 {
-  int i, j;
+  int sum = 0;
+  for(int i=0 ; i<BATT_ADC_READS ; i++) sum += analogRead(VBAT_MON);
+  return (float)sum / BATT_ADC_READS;
+}
 
-  // Read ADC multiple times
-  for(i=j=0 ; i<BATT_ADC_READS ; i++) j += analogRead(VBAT_MON);
+float batteryMonitor(float factor)
+{
+  return batteryReadADC() * factor / 1000;
+}
 
-  // Calculate average voltage with correction factor
-  batteryVolts = ((float)j / BATT_ADC_READS) * BATT_ADC_FACTOR / 1000;
+float batteryCalibrationFactor(float measuredVolts)
+{
+  float adc = batteryReadADC();
+  if(adc <= 0 || adc >= 4095) return 0;
+  return measuredVolts * 1000 / adc;
+}
+
+//
+// Show battery voltage and status at the given screen coordinates.
+// Return true if voltage was drawn.
+//
+bool drawBattery(int x, int y)
+{
+  if(sleepOn()) return false;
+
+  float batteryVolts = batteryMonitor();
 
   // State machine
   // SOC (%)      batteryState
@@ -57,21 +71,6 @@ float batteryMonitor()
       if      (batteryState > 3) batteryState = 0;                                // State (Illegal) > 0
       break;
   }
-
-  // Return current voltage
-  return(batteryVolts);
-}
-
-//
-// Show last measured battery voltage and status at given screen
-// coordinates. Return true if voltage was drawn.
-//
-bool drawBattery(int x, int y)
-{
-  if(sleepOn()) return false;
-
-  // Measure battery voltage and status
-  batteryMonitor();
 
   // Set display information
   spr.drawRoundRect(x, y + 1, 28, 14, 3, TH.batt_border);
@@ -113,7 +112,7 @@ bool drawBattery(int x, int y)
     int level;
 
     // Text representation of the voltage
-    sprintf(voltage, "%.02fV", batteryVolts);
+    snprintf(voltage, sizeof(voltage), "%.02fV", batteryVolts);
 
     // Battery bar color and width
     switch(batteryState)
