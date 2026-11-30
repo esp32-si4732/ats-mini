@@ -2,6 +2,7 @@
 #include "../ParserUtils.h"
 #include <cassert>
 #include <cstring>
+#include <initializer_list>
 
 using command_parser::FramingDecision;
 using command_parser::lineFeed;
@@ -12,6 +13,31 @@ static FramingDecision inspectLine(ByteSpan input) {
 }
 
 static const FramingRules lines{inspectLine, lineFeed};
+
+static ByteSpan bytes(const char* text) {
+  return {reinterpret_cast<const uint8_t*>(text), std::strlen(text)};
+}
+
+template <typename T>
+static void testUnsignedNumber(const char* maximum, const char* overflow) {
+  using command_parser::unsignedNumber;
+  T value = 42;
+  assert(unsignedNumber(bytes("0"), value) && value == 0);
+  assert(unsignedNumber(bytes("000123"), value) && value == 123);
+  assert(unsignedNumber(bytes(maximum), value));
+  assert(value == (std::numeric_limits<T>::max)());
+
+  for (const char* input : {"", "-1", "+1", " 1", "1 ", "1x", overflow}) {
+    value = 42;
+    assert(!unsignedNumber(bytes(input), value));
+    assert(value == 42);
+  }
+
+  assert(unsignedNumber(bytes("255"), value, T(255)) && value == 255);
+  assert(!unsignedNumber(bytes("256"), value, T(255)) && value == 255);
+  assert(unsignedNumber(bytes("0"), value, T(0)) && value == 0);
+  assert(!unsignedNumber(bytes("1"), value, T(0)) && value == 0);
+}
 
 static void testCompleteLine() {
   FramerState state;
@@ -205,6 +231,8 @@ static void testSuppressionTransitions() {
 }
 
 int main() {
+  testUnsignedNumber<uint32_t>("4294967295", "4294967296");
+  testUnsignedNumber<uint64_t>("18446744073709551615", "18446744073709551616");
   testSuppressionTransitions();
   testIgnoredFrames();
   testCompleteLine();

@@ -21,6 +21,7 @@ static void testCommands() {
   } cases[] = {
     {"FA;", Id::Frequency, Action::Read, 0},
     {"FA00014074000;", Id::Frequency, Action::Set, 14074000},
+    {"FA04294967296;", Id::Frequency, Action::Set, 4294967296ULL},
     {"FB;", Id::FrequencyB, Action::Read, 0},
     {"fb00007074000;", Id::FrequencyB, Action::Set, 7074000},
     {"FB99999999999;", Id::FrequencyB, Action::Set, 99999999999ULL},
@@ -50,6 +51,7 @@ static void testCommands() {
     {"AG0;", Id::Volume, Action::Read, 0},
     {"AG0000;", Id::Volume, Action::Set, 0},
     {"AG0255;", Id::Volume, Action::Set, 255},
+    {"AG0;", Id::Volume, Action::Read, 0}, // A query clears the previous set value/action.
     {"SQ0;", Id::Squelch, Action::Read, 0},
     {"SQ0000;", Id::Squelch, Action::Set, 0},
     {"SQ0255;", Id::Squelch, Action::Set, 255},
@@ -63,6 +65,7 @@ static void testCommands() {
     {"UP;", Id::StepUp, Action::Set, 1},
     {"UP00;", Id::StepUp, Action::Set, 0},
     {"UP99;", Id::StepUp, Action::Set, 99},
+    {"UP;", Id::StepUp, Action::Set, 1}, // An omitted count restores the default.
     {"DN;", Id::StepDown, Action::Set, 1},
     {"DN00;", Id::StepDown, Action::Set, 0},
     {"DN99;", Id::StepDown, Action::Set, 99},
@@ -81,21 +84,24 @@ static void testInvalidCommands() {
   KenwoodCommand command;
   for (const char* input : {"", "F;", "FB", "FB123;", "FB000000000000;",
                             "FR01;", "FT01;", "FW000;", "FW00000;", "VV0;",
-                            "SM;", "SM00;", "AG;", "SQ00;", "UP1;", "DN100;",
+                            "SM;", "SM00;", "AG;", "SQ00;", "AG000;", "SQ00000;",
+                            "UP1;", "DN100;",
                             "RX0;", "ID0;", "IF0;", "F B;", "FB\r;", "FA;FB;"}) {
     assert(parseKenwood(bytes(input), command) == ParseResult::InvalidSyntax);
   }
   for (const char* input : {"FB0000707400x;", "FW24x0;", "FW-001;", "FR3;", "FT3;",
                             "FRx;", "FTx;", "MD0;", "MD8;", "PS2;", "AI4;", "AI9;",
-                            "AG2;", "SQ2;", "SM2;", "UPxx;", "DN-1;"}) {
+                            "AG2;", "SQ2;", "SM2;", "AG0x00;", "SQ00x0;", "AG2000;",
+                            "UPxx;", "DN-1;"}) {
     assert(parseKenwood(bytes(input), command) == ParseResult::InvalidArgument);
   }
   for (const char* input : {"FR2;", "FT2;", "MD3;", "MD6;", "MD7;", "MD9;",
-                            "PS9;", "AG1;", "SQ1;", "SM1;"}) {
+                            "PS9;", "AG1;", "SQ1;", "SM1;", "AG1000;", "SQ1255;"}) {
     assert(parseKenwood(bytes(input), command) == ParseResult::Unsupported);
   }
-  for (const char* input : {"AG0256;", "SQ0256;", "SQ0999;"})
+  for (const char* input : {"AG0256;", "SQ0256;", "SQ0999;"}) {
     assert(parseKenwood(bytes(input), command) == ParseResult::OutOfRange);
+  }
   assert(parseKenwood(bytes("ZZ;"), command) == ParseResult::UnknownCommand);
   assert(parseKenwood(bytes("TX;"), command) == ParseResult::UnknownCommand);
   assert(parseKenwood(bytes(";"), command) == ParseResult::None);
@@ -116,7 +122,8 @@ static void testStreaming() {
     assert(count < sizeof(expected) / sizeof(expected[0]));
     // Consume the borrowed frame before feeding the next byte.
     assert(parseKenwood(frame, command) == ParseResult::Ready);
-    assert(command.id == expected[count++]);
+    assert(command.id == expected[count]);
+    ++count;
   }
   assert(count == sizeof(expected) / sizeof(expected[0]));
   assert(state.length == 0);

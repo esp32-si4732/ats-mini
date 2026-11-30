@@ -6,83 +6,167 @@ using Id = KenwoodCommand::Id;
 using Action = KenwoodCommand::Action;
 
 namespace {
-struct CommandSpec { const char* name; Id id; uint8_t digits; };
+struct CommandSpec { const char* name; Id id; };
 const CommandSpec commands[] = {
-  {"FA", Id::Frequency, 11}, {"FB", Id::FrequencyB, 11}, {"MD", Id::Mode, 1},
-  {"AG", Id::Volume, 3}, {"SQ", Id::Squelch, 3},
-  {"AI", Id::AutoInformation, 1}, {"PS", Id::Power, 1},
-  {"FR", Id::ReceiveVfo, 1}, {"FT", Id::TransmitVfo, 1},
-  {"FW", Id::FilterWidth, 4}, {"SM", Id::SignalStrength, 0},
-  {"ID", Id::Identity, 0}, {"IF", Id::Status, 0},
-  {"RX", Id::Receive, 0}, {"UP", Id::StepUp, 2}, {"DN", Id::StepDown, 2},
-  {"VV", Id::CopyVfo, 0}
+  {"FA", Id::Frequency},
+  {"FB", Id::FrequencyB},
+  {"MD", Id::Mode},
+  {"AG", Id::Volume},
+  {"SQ", Id::Squelch},
+  {"AI", Id::AutoInformation},
+  {"PS", Id::Power},
+  {"FR", Id::ReceiveVfo},
+  {"FT", Id::TransmitVfo},
+  {"FW", Id::FilterWidth},
+  {"SM", Id::SignalStrength},
+  {"ID", Id::Identity},
+  {"IF", Id::Status},
+  {"RX", Id::Receive},
+  {"UP", Id::StepUp},
+  {"DN", Id::StepDown},
+  {"VV", Id::CopyVfo}
 };
 }
 
 static FramingDecision frameKenwood(ByteSpan input) {
-  if (input.size == 1 && (newline(input.data[0]) || input.data[0] == ';')) return FramingDecision::Ignore;
-  return kenwoodFraming.isTerminator(input.data[input.size - 1]) ? FramingDecision::Complete : FramingDecision::Incomplete;
+  if (input.size == 1 && (newline(input.data[0]) || kenwoodFraming.isTerminator(input.data[0]))) {
+    return FramingDecision::Ignore;
+  }
+  if (kenwoodFraming.isTerminator(input.data[input.size - 1])) return FramingDecision::Complete;
+  return FramingDecision::Incomplete;
 }
 
 const FramingRules command_parser::kenwoodFraming = {frameKenwood, [](uint8_t byte) { return byte == ';'; }};
 
+// Parse a fixed-width decimal value without assigning a command action.
+static ParseResult parseDigits(ByteSpan arguments, uint8_t digits, uint64_t& value) {
+  if (arguments.size != digits) return ParseResult::InvalidSyntax;
+  return unsignedNumber(arguments, value) ? ParseResult::Ready : ParseResult::InvalidArgument;
+}
+
+// Call only after checking the argument length includes a receiver selector.
+static ParseResult parseReceiver(ByteSpan& arguments) {
+  if (arguments.data[0] == '1') return ParseResult::Unsupported; // TS-2000 sub-receiver.
+  if (arguments.data[0] != '0') return ParseResult::InvalidArgument;
+  arguments = drop(arguments, 1);
+  return ParseResult::Ready;
+}
+
 ParseResult parseKenwood(ByteSpan frame, KenwoodCommand& out) {
   out = {};
-  if (!frame.size || !kenwoodFraming.isTerminator(frame.data[frame.size - 1])) return ParseResult::InvalidSyntax;
+  out.action = Action::Read;
+  if (!frame.size || !kenwoodFraming.isTerminator(frame.data[frame.size - 1])) {
+    return ParseResult::InvalidSyntax;
+  }
   if (frame.size == 1) return ParseResult::None;
   if (frame.size < 3) return ParseResult::InvalidSyntax;
   for (size_t i = 0; i < frame.size - 1; ++i) {
-    if (frame.data[i] < 0x21 || frame.data[i] > 0x7e || frame.data[i] == ';') return ParseResult::InvalidSyntax;
+    const uint8_t byte = frame.data[i];
+    if (byte < 0x21 || byte > 0x7e || kenwoodFraming.isTerminator(byte)) return ParseResult::InvalidSyntax;
   }
+
   const ByteSpan name{frame.data, 2};
-  ByteSpan value{frame.data + 2, frame.size - 3};
-  const CommandSpec* spec = nullptr;
-  for (const auto& command : commands) if (equal(name, command.name)) { spec = &command; break; }
-  if (!spec) return ParseResult::UnknownCommand;
-  out.id = spec->id;
-  if (out.id == Id::Volume || out.id == Id::Squelch || out.id == Id::SignalStrength) {
-    if (value.size != 1 && value.size != spec->digits + 1u) return ParseResult::InvalidSyntax;
-    if (value.data[0] == '1') return ParseResult::Unsupported; // TS-2000 sub-receiver.
-    if (value.data[0] != '0') return ParseResult::InvalidArgument;
-    value = drop(value, 1);
-  }
-  const bool step = out.id == Id::StepUp || out.id == Id::StepDown;
-  if (!value.size) {
-    if (step || out.id == Id::Receive || out.id == Id::CopyVfo) {
-      out.action = Action::Set;
-      out.value = step ? 1 : 0;
+  ByteSpan arguments{frame.data + 2, frame.size - 3};
+  for (const auto& command : commands) {
+    if (equal(name, command.name)) {
+      out.id = command.id;
+      break;
     }
-    return ParseResult::Ready;
   }
-  if (!spec->digits || value.size != spec->digits) return ParseResult::InvalidSyntax;
-  // At most 11 digits, so accumulation cannot overflow uint64_t.
-  for (size_t i = 0; i < value.size; ++i) {
-    if (value.data[i] < '0' || value.data[i] > '9') return ParseResult::InvalidArgument;
-    out.value = out.value * 10 + value.data[i] - '0';
-  }
-  out.action = Action::Set;
+
   switch (out.id) {
-    case Id::Mode:
+    case Id::Frequency:
+    case Id::FrequencyB:
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      return parseDigits(arguments, 11, out.value);
+
+    case Id::FilterWidth:
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      return parseDigits(arguments, 4, out.value);
+
+    case Id::Mode: {
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 1, out.value);
+      if (result != ParseResult::Ready) return result;
       if (out.value == 0 || out.value == 8) return ParseResult::InvalidArgument;
-      if (out.value != 1 && out.value != 2 && out.value != 4 && out.value != 5) return ParseResult::Unsupported;
-      break;
+      if (out.value != 1 && out.value != 2 && out.value != 4 && out.value != 5) {
+        return ParseResult::Unsupported;
+      }
+      return ParseResult::Ready;
+    }
+
     case Id::Volume:
-    case Id::Squelch:
+    case Id::Squelch: {
+      // Receiver only for reads; receiver plus three digits for sets.
+      if (arguments.size != 1 && arguments.size != 4) return ParseResult::InvalidSyntax;
+      const ParseResult receiver = parseReceiver(arguments);
+      if (receiver != ParseResult::Ready) return receiver;
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 3, out.value);
+      if (result != ParseResult::Ready) return result;
       if (out.value > 255) return ParseResult::OutOfRange;
-      break;
-    case Id::AutoInformation:
+      return ParseResult::Ready;
+    }
+
+    case Id::SignalStrength:
+      if (arguments.size != 1) return ParseResult::InvalidSyntax;
+      return parseReceiver(arguments);
+
+    case Id::AutoInformation: {
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 1, out.value);
+      if (result != ParseResult::Ready) return result;
       if (out.value > 3) return ParseResult::InvalidArgument;
-      break;
-    case Id::Power:
+      return ParseResult::Ready;
+    }
+
+    case Id::Power: {
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 1, out.value);
+      if (result != ParseResult::Ready) return result;
       if (out.value == 9) return ParseResult::Unsupported;
       if (out.value > 1) return ParseResult::InvalidArgument;
-      break;
+      return ParseResult::Ready;
+    }
+
     case Id::ReceiveVfo:
-    case Id::TransmitVfo:
+    case Id::TransmitVfo: {
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 1, out.value);
+      if (result != ParseResult::Ready) return result;
       if (out.value > 2) return ParseResult::InvalidArgument;
       if (out.value == 2) return ParseResult::Unsupported; // Memory channel selection.
-      break;
-    default: break;
+      return ParseResult::Ready;
+    }
+
+    case Id::Identity:
+    case Id::Status:
+      if (arguments.size) return ParseResult::InvalidSyntax;
+      return ParseResult::Ready;
+
+    case Id::Receive:
+    case Id::CopyVfo:
+      if (arguments.size) return ParseResult::InvalidSyntax;
+      out.action = Action::Set;
+      return ParseResult::Ready;
+
+    case Id::StepUp:
+    case Id::StepDown:
+      out.action = Action::Set;
+      if (!arguments.size) {
+        out.value = 1;
+        return ParseResult::Ready;
+      }
+      return parseDigits(arguments, 2, out.value);
+
+    default:
+      return ParseResult::UnknownCommand;
   }
-  return ParseResult::Ready;
 }

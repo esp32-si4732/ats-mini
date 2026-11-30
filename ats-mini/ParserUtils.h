@@ -3,6 +3,7 @@
 
 #include "ParserTypes.h"
 #include <cstring>
+#include <limits>
 
 namespace command_parser {
 
@@ -59,12 +60,15 @@ bool copy(ByteSpan s, char (&out)[N]) {
   return true;
 }
 
-inline bool unsignedNumber(ByteSpan s, uint32_t& out, uint32_t limit = UINT32_MAX) {
+template <typename T>
+bool unsignedNumber(ByteSpan s, T& out, T limit = (std::numeric_limits<T>::max)()) {
+  static_assert(std::numeric_limits<T>::is_integer && !std::numeric_limits<T>::is_signed,
+                "unsignedNumber requires an unsigned integer");
   if (s.size == 0) return false;
-  uint32_t value = 0;
+  T value = 0;
   for (size_t i = 0; i < s.size; ++i) {
     if (s.data[i] < '0' || s.data[i] > '9') return false;
-    const uint32_t digit = s.data[i] - '0';
+    const T digit = s.data[i] - '0';
     if (digit > limit || value > (limit - digit) / 10) return false;
     value = value * 10 + digit;
   }

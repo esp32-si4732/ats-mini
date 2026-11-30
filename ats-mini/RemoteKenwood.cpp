@@ -4,6 +4,10 @@
 #include "RemoteKenwood.h"
 #include "ParserKenwood.h"
 
+static constexpr uint8_t AI_LEGACY = 1;
+static constexpr uint8_t AI_EXTENDED = 2;
+static constexpr uint32_t AI_LEGACY_INTERVAL_MS = 1500;
+
 void remoteKenwoodError(Stream& stream)
 {
   stream.print("?;");
@@ -22,7 +26,9 @@ static uint8_t catMode()
 
 static void catStatus(Stream& stream)
 {
-  // TS-480 IF: no RIT/XIT, memory, transmit, split, scan or tone operation.
+  // IF fields: frequency (11 digits), reserved (5 spaces), RIT/XIT offset and
+  // flags, memory channel, TX flag, mode, VFO, scan/split/tone fields, trailing space.
+  // Unsupported features report zero; the receiver always reports RX.
   stream.printf("IF%011llu     +0000000000%u%u00000 ;",
                 (unsigned long long)currentFrequency, catMode(), vfoIdx);
 }
@@ -52,7 +58,7 @@ void remoteKenwoodTick(Stream& stream, KenwoodState& state)
      mode != state.lastMode || vfoIdx != state.lastVfo)
     state.statusPending = true;
 
-  if(state.autoInformation & 2)
+  if(state.autoInformation & AI_EXTENDED)
   {
     if(!state.lastMode) stream.print("PS1;");
     if(frequencyA != state.lastFrequencyA) stream.printf("FA%011llu;", (unsigned long long)frequencyA);
@@ -71,7 +77,7 @@ void remoteKenwoodTick(Stream& stream, KenwoodState& state)
 
   // Extended reports must not consume changes waiting for the legacy interval.
   const uint32_t now = millis();
-  if((state.autoInformation & 1) && state.statusPending && now - state.reportTimer >= 1500)
+  if((state.autoInformation & AI_LEGACY) && state.statusPending && now - state.reportTimer >= AI_LEGACY_INTERVAL_MS)
   {
     catStatus(stream);
     state.reportTimer = now;
@@ -79,6 +85,8 @@ void remoteKenwoodTick(Stream& stream, KenwoodState& state)
   }
 }
 
+// Return whether the display needs redrawing, not whether the command succeeded.
+// Queries and no-ops return false; rejected commands send an error and return false.
 static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const KenwoodCommand& command)
 {
   using Id = KenwoodCommand::Id;
@@ -103,15 +111,23 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
       if(read) stream.print("FW0000;"); // Normal filter; writes leave bandwidth unchanged.
       return false;
     case Id::Power:
-      if(read) { stream.print("PS1;"); return false; }
+      if(read)
+      {
+        stream.print("PS1;");
+        return false;
+      }
       if(command.value == 1) return false; // Already powered on.
       break; // Power-off could disable the transport needed to wake the receiver.
     case Id::Receive:
-      if(state.autoInformation & 2) stream.print("RX0;");
+      if(state.autoInformation & AI_EXTENDED) stream.print("RX0;");
       return false;
     case Id::Volume:
     {
-      if(read) { stream.printf("AG0%03u;", scaleLevel(volume, 63, 255)); return false; }
+      if(read)
+      {
+        stream.printf("AG0%03u;", scaleLevel(volume, 63, 255));
+        return false;
+      }
       const int target = scaleLevel(command.value, 255, 63);
       if(target == volume) return false;
       doVolume(target - volume);
@@ -120,7 +136,11 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
     case Id::Squelch:
     {
       const int level = currentSquelch[currentMode] & 0x7f;
-      if(read) { stream.printf("SQ0%03u;", scaleLevel(level, 127, 255)); return false; }
+      if(read)
+      {
+        stream.printf("SQ0%03u;", scaleLevel(level, 127, 255));
+        return false;
+      }
       const int target = scaleLevel(command.value, 255, 127);
       if(target == level) return false;
       doSquelch(target - level); // Preserve the RSSI/SNR selection bit.
@@ -144,7 +164,11 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
       break;
     }
     case Id::ReceiveVfo:
-      if(read) { stream.printf("FR%u;", vfoIdx); return false; }
+      if(read)
+      {
+        stream.printf("FR%u;", vfoIdx);
+        return false;
+      }
       if(selectVfo(command.value)) return true;
       break;
     case Id::StepUp:
@@ -160,12 +184,20 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
       copyVfo();
       return false;
     case Id::TransmitVfo:
-      if(read) { stream.printf("FT%u;", vfoIdx); return false; }
+      if(read)
+      {
+        stream.printf("FT%u;", vfoIdx);
+        return false;
+      }
       if(command.value == vfoIdx) return false; // Simplex compatibility only.
       break;
     case Id::Mode:
     {
-      if(read) { stream.printf("MD%u;", catMode()); return false; }
+      if(read)
+      {
+        stream.printf("MD%u;", catMode());
+        return false;
+      }
       uint8_t mode;
       switch(command.value)
       {
