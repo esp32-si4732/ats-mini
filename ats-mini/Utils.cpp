@@ -163,11 +163,43 @@ const char *getMACAddress()
   return(macString);
 }
 
+std::atomic<bool> ampClassD{ampClassFixedD};
+
+// Startup and hardware mute both hold the amp off for more than 100 us.
+void enableAmp()
+{
+  if(digitalRead(PIN_AMP_EN) == AMP_ENABLE_LEVEL) return;
+  if(!ampClassFixedD && ampClassD)
+  {
+    // NS4160 Class D needs two rising edges with short HIGH and LOW intervals.
+    // See the NS4160 datasheet: https://esp32-si4732.github.io/ats-mini/hardware.html#datasheets
+    noInterrupts();
+    gpio_set_level((gpio_num_t)PIN_AMP_EN, HIGH);
+    delayMicroseconds(5);
+    gpio_set_level((gpio_num_t)PIN_AMP_EN, LOW);
+    delayMicroseconds(5);
+    gpio_set_level((gpio_num_t)PIN_AMP_EN, HIGH);
+    interrupts();
+  }
+  else digitalWrite(PIN_AMP_EN, AMP_ENABLE_LEVEL);
+}
+
+bool setAmpClassD(bool classD)
+{
+  if(ampClassFixedD || ampClassD == classD) return false;
+  ampClassD = classD;
+  if(digitalRead(PIN_AMP_EN) == AMP_ENABLE_LEVEL)
+  {
+    digitalWrite(PIN_AMP_EN, !AMP_ENABLE_LEVEL);
+    delayMicroseconds(200);
+    enableAmp();
+  }
+  return true;
+}
+
 //
 // Mute sound on (x=1) or off (x=0), or get current status (x=2)
 // With a hardware clamp, leave the amplifier powered to avoid an enable thump.
-// Do not call this too often because a short PIN_AMP_EN impulse can trigger amplifier mode D,
-// see the NS4160 datasheet https://esp32-si4732.github.io/ats-mini/hardware.html#datasheets
 //
 bool muteOn(uint8_t mode, int x, bool muteAmp)
 {
@@ -194,7 +226,7 @@ bool muteOn(uint8_t mode, int x, bool muteAmp)
       if(AUDIO_MUTE >= 0) digitalWrite(AUDIO_MUTE, muted && hasClamp ? HIGH : LOW);
       delay(50);
       rx.setAudioMute(muted);
-      if(!ampOff) digitalWrite(PIN_AMP_EN, AMP_ENABLE_LEVEL);
+      if(!ampOff) enableAmp();
     }
   }
 

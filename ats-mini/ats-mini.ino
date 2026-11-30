@@ -242,7 +242,7 @@ void setup()
   if(!prefsLoad(SAVE_BANDS|SAVE_VERIFY)) prefsSave(SAVE_BANDS);
 
   // Boards with a separate clamp pin can enable the amplifier before tuning.
-  if(AUDIO_MUTE >= 0) digitalWrite(PIN_AMP_EN, AMP_ENABLE_LEVEL);
+  if(AUDIO_MUTE >= 0) enableAmp();
 
   patchesInit();
 

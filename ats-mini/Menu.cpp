@@ -160,15 +160,16 @@ static const char *menu[] =
 #define MENU_FM_STEREO    12
 #define MENU_FM_REGION    13
 #define MENU_ANTCAP       14
-#define MENU_CALIBRATION  15
-#define MENU_DSP_PATCHES  16
-#define MENU_LOADEIBI     17
-#define MENU_UPDATEFW     18
-#define MENU_USBMODE      19
-#define MENU_TCPMODE      20
-#define MENU_BLEMODE      21
-#define MENU_WIFIMODE     22
-#define MENU_ABOUT        23
+#define MENU_AMP_CLASS    15
+#define MENU_CALIBRATION  16
+#define MENU_DSP_PATCHES  17
+#define MENU_LOADEIBI     18
+#define MENU_UPDATEFW     19
+#define MENU_USBMODE      20
+#define MENU_TCPMODE      21
+#define MENU_BLEMODE      22
+#define MENU_WIFIMODE     23
+#define MENU_ABOUT        24
 
 
 static uint8_t updateFwIdx = 0;
@@ -193,6 +194,7 @@ static const char *settings[] =
   "FM Stereo",
   "FM Region",
   "Capacitor",
+  "Amp Class",
   "Calibration",
   "DSP Patches",
   "Load EiBi",
@@ -906,6 +908,11 @@ void doFmStereo(int16_t enc)
   if(enc) prefsRequestSave(SAVE_SETTINGS);
 }
 
+static void doAmpClass()
+{
+  if(setAmpClassD(!ampClassD)) prefsRequestSave(SAVE_SETTINGS);
+}
+
 static void doAntennaCapacitor()
 {
   autoAntennaCapacitor = !autoAntennaCapacitor;
@@ -1448,6 +1455,7 @@ static void clickSettings(int cmd, bool shortPress)
     case MENU_WIFIMODE:   currentCmd = CMD_WIFIMODE;   break;
     case MENU_FM_REGION:  currentCmd = CMD_FM_REGION; break;
     case MENU_FM_STEREO:  currentCmd = CMD_FM_STEREO; break;
+    case MENU_AMP_CLASS:  currentCmd = CMD_AMP_CLASS; break;
     case MENU_ANTCAP:     currentCmd = CMD_ANTCAP;    break;
     case MENU_DSP_PATCHES: currentCmd = CMD_DSP_PATCHES; break;
     case MENU_ABOUT:      currentCmd = CMD_ABOUT;     break;
@@ -1482,6 +1490,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_FM_REGION:  doFmRegion(scrollDirection * enc);break;
     case CMD_FM_STEREO:  doFmStereo(scrollDirection * enc);break;
     case CMD_ANTCAP:     doAntennaCapacitor();break;
+    case CMD_AMP_CLASS:  doAmpClass();break;
     case CMD_DSP_PATCHES: doDspPatches(scrollDirection * enc);break;
     case CMD_SETTINGS:   doSettings(scrollDirection * enc);break;
     case CMD_BRT:        doBrt(enca);break;
@@ -2112,6 +2121,13 @@ static void drawFmStereo(int x, int y)
   }
 }
 
+static void drawAmpClass(int x, int y)
+{
+  drawCommon(settings[MENU_AMP_CLASS], x, y, true);
+  if(!ampClassFixedD) drawOptionRow("AB", x, y, ampClassD ? -1 : 0);
+  drawOptionRow("D", x, y, ampClassD ? 0 : 1);
+}
+
 static void drawDspPatches(int x, int y)
 {
   drawCommon(settings[MENU_DSP_PATCHES], x, y, true);
@@ -2313,6 +2329,7 @@ void drawSideBar(uint16_t cmd, int x, int y)
     case CMD_FM_REGION:  drawFmRegion(x, y);   break;
     case CMD_FM_STEREO:  drawFmStereo(x, y);   break;
     case CMD_ANTCAP:     drawToggle(settings[MENU_ANTCAP], autoAntennaCapacitor, x, y);break;
+    case CMD_AMP_CLASS:  drawAmpClass(x, y);   break;
     case CMD_DSP_PATCHES: drawDspPatches(x, y); break;
     case CMD_BRT:        drawBrt(x, y);        break;
     case CMD_RDS:        drawRDSMode(x, y);    break;

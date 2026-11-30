@@ -1,0 +1,1 @@
+Choose Class AB (default) or D for the NS4160 speaker amplifier in Settings or Wi-Fi Config. Class D can draw 10–30 mA less depending on volume, but may add noise on weak stations. LILYGO T-Embed SI4732 is fixed at Class D.
