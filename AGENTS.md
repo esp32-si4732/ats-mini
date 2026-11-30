@@ -11,6 +11,7 @@ Arduino firmware for the ATS Mini ESP32-S3/SI4732 receiver.
   `arduino-cli compile --jobs 8 --warnings all ats-mini`
 - Do not compile anything unless asked.
 - Do not create new unit tests unless explicitly asked.
+- Keep unit tests within the parser boundary. Do not add handler, session, or firmware tests, or mock Arduino/radio dependencies to test them.
 - Run repository checks: `uv run prek run --all-files`.
 - Keep board settings in `ats-mini/sketch.yaml` and
   `.github/workflows/build.yml` consistent when changing them.

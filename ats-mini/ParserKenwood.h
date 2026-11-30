@@ -6,12 +6,16 @@
 // Receiver CAT subset using common TS-480/590/2000 command forms.
 // FA, FB, MD, AG0, SQ0, AI, PS, FR, FT, FW: read/set;
 // SM0, ID, IF: read; RX, UP, DN, VV: set.
+// Compatibility stubs: EX012 (beep volume), RM, NR, RL, AC, SL, SH, PA, RA, RG, NB, BC, NT, PC, MG, KS: read/set.
 // One receiver, VFO A/B. MD supports 1=LSB, 2=USB, 4=FM, 5=AM; AI supports 0..3.
 struct KenwoodCommand {
   enum class Id : uint8_t {
     Unknown, Frequency, Mode, Volume, Squelch, AutoInformation, Power,
     ReceiveVfo, SignalStrength, Identity, Status, Receive, StepUp, StepDown,
-    FrequencyB, TransmitVfo, FilterWidth, CopyVfo
+    FrequencyB, TransmitVfo, FilterWidth, CopyVfo,
+    BeepVolume, Meter, NoiseReduction, NoiseReductionLevel, AntennaTuner,
+    FilterLowCut, FilterHighCut, Preamp, Attenuator, RfGain, NoiseBlanker,
+    BeatCanceller, AutoNotch, TransmitPower, MicrophoneGain, KeyerSpeed
   };
   enum class Action : uint8_t { Read, Set };
   Id id;

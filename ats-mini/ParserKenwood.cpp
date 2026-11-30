@@ -24,7 +24,23 @@ const CommandSpec commands[] = {
   {"RX", Id::Receive},
   {"UP", Id::StepUp},
   {"DN", Id::StepDown},
-  {"VV", Id::CopyVfo}
+  {"VV", Id::CopyVfo},
+  {"EX", Id::BeepVolume},
+  {"RM", Id::Meter},
+  {"NR", Id::NoiseReduction},
+  {"RL", Id::NoiseReductionLevel},
+  {"AC", Id::AntennaTuner},
+  {"SL", Id::FilterLowCut},
+  {"SH", Id::FilterHighCut},
+  {"PA", Id::Preamp},
+  {"RA", Id::Attenuator},
+  {"RG", Id::RfGain},
+  {"NB", Id::NoiseBlanker},
+  {"BC", Id::BeatCanceller},
+  {"NT", Id::AutoNotch},
+  {"PC", Id::TransmitPower},
+  {"MG", Id::MicrophoneGain},
+  {"KS", Id::KeyerSpeed}
 };
 }
 
@@ -42,6 +58,15 @@ const FramingRules command_parser::kenwoodFraming = {frameKenwood, [](uint8_t by
 static ParseResult parseDigits(ByteSpan arguments, uint8_t digits, uint64_t& value) {
   if (arguments.size != digits) return ParseResult::InvalidSyntax;
   return unsignedNumber(arguments, value) ? ParseResult::Ready : ParseResult::InvalidArgument;
+}
+
+// Read or set a fixed-width value within the command's range.
+static ParseResult parseSetting(ByteSpan arguments, KenwoodCommand& out, uint8_t digits, uint64_t maximum) {
+  if (!arguments.size) return ParseResult::Ready;
+  out.action = Action::Set;
+  const ParseResult result = parseDigits(arguments, digits, out.value);
+  if (result != ParseResult::Ready) return result;
+  return out.value <= maximum ? ParseResult::Ready : ParseResult::InvalidArgument;
 }
 
 // Call only after checking the argument length includes a receiver selector.
@@ -116,6 +141,64 @@ ParseResult parseKenwood(ByteSpan frame, KenwoodCommand& out) {
       if (arguments.size != 1) return ParseResult::InvalidSyntax;
       return parseReceiver(arguments);
 
+    case Id::BeepVolume: {
+      if (arguments.size != 7 && arguments.size != 8) return ParseResult::InvalidSyntax;
+      if (!equal({arguments.data, 7}, "0120000")) return ParseResult::Unsupported;
+      arguments = drop(arguments, 7);
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      return parseDigits(arguments, 1, out.value);
+    }
+
+    case Id::AntennaTuner:
+      if (!arguments.size) return ParseResult::Ready;
+      if (arguments.size != 3) return ParseResult::InvalidSyntax;
+      for (size_t i = 0; i < arguments.size; ++i) {
+        if (arguments.data[i] != '0' && arguments.data[i] != '1') return ParseResult::InvalidArgument;
+      }
+      out.action = Action::Set;
+      return parseDigits(arguments, 3, out.value);
+
+    case Id::FilterLowCut:
+    case Id::FilterHighCut:
+      return parseSetting(arguments, out, 2, 11);
+    case Id::Preamp:
+    case Id::NoiseBlanker:
+    case Id::AutoNotch:
+      return parseSetting(arguments, out, 1, 1);
+    case Id::Attenuator:
+      return parseSetting(arguments, out, 2, 99);
+    case Id::RfGain:
+      return parseSetting(arguments, out, 3, 255);
+    case Id::TransmitPower:
+    case Id::MicrophoneGain:
+      return parseSetting(arguments, out, 3, 100);
+    case Id::KeyerSpeed: {
+      const ParseResult result = parseSetting(arguments, out, 3, 60);
+      if (result != ParseResult::Ready) return result;
+      if (out.action == Action::Set && out.value < 10) return ParseResult::InvalidArgument;
+      return ParseResult::Ready;
+    }
+    case Id::BeatCanceller:
+    case Id::NoiseReduction: {
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 1, out.value);
+      if (result != ParseResult::Ready) return result;
+      if (out.value > 2) return ParseResult::InvalidArgument;
+      return ParseResult::Ready;
+    }
+
+    case Id::NoiseReductionLevel: {
+      if (!arguments.size) return ParseResult::Ready;
+      out.action = Action::Set;
+      const ParseResult result = parseDigits(arguments, 2, out.value);
+      if (result != ParseResult::Ready) return result;
+      if (out.value > 9) return ParseResult::InvalidArgument;
+      return ParseResult::Ready;
+    }
+
+    case Id::Meter:
     case Id::AutoInformation: {
       if (!arguments.size) return ParseResult::Ready;
       out.action = Action::Set;

@@ -67,7 +67,7 @@ To decode a stack trace (printed via serial port) use the following tool: <https
 
 ## Monitoring CAT commands
 
-Enable `Settings -> USB Port -> CAT TS-480` and run (adjust the USB port):
+Enable `Settings -> USB Port -> CAT TS-2000` and run (adjust the USB port):
 
 ```shell
 socat -d -d -v PTY,link=/tmp/ttyCAT,rawer,echo=0 /dev/cu.usbmodem14401,rawer,echo=0,ispeed=921600,ospeed=921600 2> /tmp/cat.log

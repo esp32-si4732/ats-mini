@@ -38,13 +38,12 @@ static int catSignalStrength()
   rx.getCurrentReceivedSignalQuality();
   // RSSI is in dBuV; nominal S9 is 34 dBuV on HF and 14 dBuV on VHF.
   const int aboveS9 = (int)rx.getCurrentRSSI() - (currentMode == FM ? 14 : 34);
-  // Invert Hamlib's TS480_STR_CAL, rounding to the nearest meter bar:
-  // https://github.com/Hamlib/Hamlib/blob/master/rigs/kenwood/ts480.c
-  // 0=-60 dB, 3=-48 dB, 11=S9, 14=+20 dB, 17=+40 dB, 20=+60 dB.
-  if(aboveS9 <= -60) return 0;
-  if(aboveS9 < -48) return ((aboveS9 + 60) * 3 + 6) / 12;
-  if(aboveS9 < 0) return 3 + (aboveS9 + 48 + 3) / 6;
-  return min(20, 11 + (aboveS9 * 3 + 10) / 20);
+  // Invert Hamlib's TS2000_STR_CAL, rounding to the nearest meter bar:
+  // https://github.com/Hamlib/Hamlib/blob/master/rigs/kenwood/ts2000.c
+  // 0=-54 dB, 3=-48 dB, 15=S9, 20=+20 dB, 25=+40 dB, 30=+60 dB.
+  if(aboveS9 <= -54) return 0;
+  if(aboveS9 < -48) return (aboveS9 + 54 + 1) / 2;
+  return min(30, 3 + (aboveS9 + 48 + 2) / 4);
 }
 
 void remoteKenwoodTick(Stream& stream, KenwoodState& state)
@@ -94,7 +93,7 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
   switch(command.id)
   {
     case Id::Identity:
-      stream.print("ID020;");
+      stream.print("ID019;");
       return false;
     case Id::Status:
       catStatus(stream);
@@ -109,6 +108,55 @@ static bool remoteKenwoodCommand(Stream& stream, KenwoodState& state, const Kenw
       return false;
     case Id::FilterWidth:
       if(read) stream.print("FW0000;"); // Normal filter; writes leave bandwidth unchanged.
+      return false;
+    // Compatibility stubs: report disabled/default values and ignore writes.
+    case Id::FilterLowCut:
+      if(read) stream.print("SL00;");
+      return false;
+    case Id::FilterHighCut:
+      if(read) stream.print("SH00;");
+      return false;
+    case Id::Preamp:
+      if(read) stream.print("PA00;");
+      return false;
+    case Id::Attenuator:
+      if(read) stream.print("RA0000;");
+      return false;
+    case Id::RfGain:
+      if(read) stream.print("RG255;");
+      return false;
+    case Id::NoiseBlanker:
+      if(read) stream.print("NB0;");
+      return false;
+    case Id::BeatCanceller:
+      if(read) stream.print("BC0;");
+      return false;
+    case Id::AutoNotch:
+      if(read) stream.print("NT0;");
+      return false;
+    case Id::TransmitPower:
+      if(read) stream.print("PC000;");
+      return false;
+    case Id::MicrophoneGain:
+      if(read) stream.print("MG000;");
+      return false;
+    case Id::KeyerSpeed:
+      if(read) stream.print("KS020;"); // Fixed 20 WPM; no CW transmitter.
+      return false;
+    case Id::AntennaTuner:
+      if(read) stream.print("AC000;"); // RX/TX bypassed, tuning inactive.
+      return false;
+    case Id::BeepVolume:
+      if(read) stream.print("EX01200000;");
+      return false;
+    case Id::Meter:
+      if(read) stream.print("RM00000;");
+      return false;
+    case Id::NoiseReduction:
+      if(read) stream.print("NR0;");
+      return false;
+    case Id::NoiseReductionLevel:
+      if(read) stream.print("RL00;");
       return false;
     case Id::Power:
       if(read)
