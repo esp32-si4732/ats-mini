@@ -4,6 +4,18 @@ The user manual is available at <https://esp32-si4732.github.io/ats-mini/manual.
 
 <!-- towncrier release notes start -->
 
+## 2.48 (2026-11-30)
+
+
+### Added
+
+- Choose Class AB (default) or D for the NS4160 speaker amplifier in Settings or Wi-Fi Config. Class D can draw 10–30 mA less depending on volume, but may add noise on weak stations. LILYGO T-Embed SI4732 is fixed at Class D.
+
+
+### Changed
+
+- Improve compatibility with flrig and fldigi's Kenwood TS-2000 profiles, including radio identification and signal strength reporting. Rename the USB, TCP, and Bluetooth CAT option to CAT TS-2000.
+
 ## 2.47 (2026-11-29)
 
 
