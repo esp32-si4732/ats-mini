@@ -254,7 +254,7 @@ Commands are case-sensitive and end with LF; CRLF is also accepted. Send `x` bef
 | `Q0`–`Q127` | Set RSSI squelch in dBf for the current mode; zero disables squelch in all modes | `Q<requested-value>` |
 | `B0` / `B1` | Select automatic stereo / forced mono in FM | `B<value>` |
 | `D0` / `D1` / `D2` | Select 50 µs EU / 75 µs US deemphasis and RDS/RBDS program-type labels; preserve RDS display options. `D2` acts as `D0` | `D0` or `D1` |
-| `I0`–`I1000` | Set the signal-report interval in milliseconds, clamped to at least 100 ms | `I<applied-ms>` |
+| `I0`–`I1000` | Set the signal-report interval in milliseconds, clamped to at least 100 ms; optional `,0` or `,1` fast-detector flag is accepted but ignored | `I<applied-ms>` |
 | `Sa<kHz>` / `Sb<kHz>` | Set scan start / end | None |
 | `Sc<kHz>` / `Sw<Hz>` | Set scan step / bandwidth; zero bandwidth selects automatic FM or default AM bandwidth | None |
 | `S` | Run one spectrum sweep | `U<kHz>=<dBf>,…` followed by LF |
@@ -277,6 +277,16 @@ Recommended FM-DX Webserver plugins:
 * [Enhanced Tuning](https://github.com/Overland-DX/Enhanced-Tuning) adds tuning controls to the web interface.
 
 Follow each plugin's installation instructions.
+
+[XDR-GTK](https://github.com/kkonradpl/xdr-gtk) is desktop software that can be used instead of FM-DX Webserver. It connects over USB or TCP on port **60000**, using the same TCP password described above.
+
+If connecting XDR-GTK over USB on Windows resets the receiver, close all applications using its serial port and run this in Command Prompt, replacing `COM5` with the receiver's port:
+
+```bat
+mode COM5: dtr=off rts=off
+```
+
+This disables the DTR/RTS control lines. Alternatively, use TCP to avoid USB control lines.
 
 ### Bluetooth HID protocol
 

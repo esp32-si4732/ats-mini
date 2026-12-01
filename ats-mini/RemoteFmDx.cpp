@@ -12,15 +12,16 @@
 bool FmDxAuth::begin(Stream& stream)
 {
   static const char hex[] = "0123456789abcdef";
-  uint8_t random[16];
+  // XDR-GTK expects a 16-character salt followed by LF.
+  uint8_t random[8];
   esp_fill_random(random, sizeof(random));
-  char salt[33];
+  char salt[sizeof(random) * 2 + 1];
   for(size_t i = 0; i < sizeof(random); i++)
   {
     salt[i * 2] = hex[random[i] >> 4];
     salt[i * 2 + 1] = hex[random[i] & 15];
   }
-  salt[32] = '\0';
+  salt[sizeof(salt) - 1] = '\0';
 
   Preferences networkPrefs;
   networkPrefs.begin("network", true, STORAGE_PARTITION);
@@ -204,17 +205,17 @@ static bool fmDxScan(Stream& stream, FmDxState& state)
 static bool remoteFmDxCommand(Stream& stream, FmDxState& state, const FmDxCommand& command)
 {
   using Id = FmDxCommand::Id;
-  if(!state.active && command.id != Id::Startup) return false;
+  if(!state.active && command.id != Id::StartSession) return false;
   const uint32_t value = command.unsigned_value;
   switch(command.id)
   {
-    case Id::Startup:
+    case Id::StartSession:
       state = FmDxState{};
       state.active = true;
       stream.print("\nOK\n");
       fmDxFrequency(stream, state);
       return false;
-    case Id::Shutdown:
+    case Id::EndSession:
       state.active = false;
       return false;
     case Id::Cancel:
@@ -274,7 +275,7 @@ static bool remoteFmDxCommand(Stream& stream, FmDxState& state, const FmDxComman
       stream.printf("Q%ld\n", (long)level);
       return true;
     }
-    case Id::OutputMode:
+    case Id::ForcedMono:
       if(value > 1 || currentMode != FM) return false;
       doFmStereo((int)value - fmStereoIdx);
       stream.printf("B%u\n", fmStereoIdx);
@@ -292,7 +293,7 @@ static bool remoteFmDxCommand(Stream& stream, FmDxState& state, const FmDxComman
       stream.printf("D%u\n", FmRegionIdx);
       return true;
     }
-    case Id::Quality:
+    case Id::ReportInterval:
       if(value > 1000) return false;
       state.interval = value < 100 ? 100 : value;
       stream.printf("I%u\n", state.interval);
@@ -318,7 +319,7 @@ static void remoteFmDxCancelFrame(FmDxState& state, ByteSpan frame)
 {
   state.cancelPending = false;
   FmDxCommand command;
-  if(parseFmDx(frame, command) == ParseResult::Ready && command.id == FmDxCommand::Id::Shutdown)
+  if(parseFmDx(frame, command) == ParseResult::Ready && command.id == FmDxCommand::Id::EndSession)
     state.active = false;
 }
 

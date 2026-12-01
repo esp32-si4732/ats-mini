@@ -32,8 +32,8 @@ static void testCommands() {
     Id id;
     uint32_t value;
   } cases[] = {
-    {"x\n", Id::Startup, 0},
-    {"X\n", Id::Shutdown, 0},
+    {"x\n", Id::StartSession, 0},
+    {"X\n", Id::EndSession, 0},
     {"\n", Id::Cancel, 0},
     {"\r\n", Id::Cancel, 0},
     {"T87500\n", Id::Tune, 87500},
@@ -44,8 +44,12 @@ static void testCommands() {
     {"A3\n", Id::Agc, 3},
     {"W60000\n", Id::Bandwidth, 60000},
     {"Y50\n", Id::Volume, 50},
-    {"B1\n", Id::OutputMode, 1},
-    {"I66\n", Id::Quality, 66},
+    {"B1\n", Id::ForcedMono, 1},
+    {"I66\n", Id::ReportInterval, 66},
+    {"I500,0\n", Id::ReportInterval, 500},
+    {"I66,1\r\n", Id::ReportInterval, 66},
+    {"I0,0\n", Id::ReportInterval, 0},
+    {"I1000,1\n", Id::ReportInterval, 1000},
     {"C1\n", Id::Seek, 1},
     {"C2\n", Id::Seek, 2},
     {"S\n", Id::Scan, 0},
@@ -83,10 +87,13 @@ static void testInvalidCommands() {
   for (const char* input : {"H1\n", "V0\n", "Z2\n", "G\n",
                             "GHELLO=1,2,3\n", "Sm\n", "Szwhip\n", "Sx\n"})
     assert(parseFmDx(bytes(input), command) == ParseResult::UnknownCommand);
-  for (const char* input : {"", "T87500", "T\n", "Q\n", "Sa\n", "x1\n", "X1\n"})
+  for (const char* input : {"", "T87500", "T\n", "Q\n", "Sa\n", "x1\n", "X1\n", "I\n", "I,0\n"})
     assert(parseFmDx(bytes(input), command) == ParseResult::InvalidSyntax);
   for (const char* input : {"T-1\n", "T1x\n", "T1.5\n", "T4294967296\n",
-                            "Q+\n", "Q2147483648\n", "Q-2147483649\n"})
+                            "Q+\n", "Q2147483648\n", "Q-2147483649\n",
+                            "I500,\n", "I500,2\n", "I500,-1\n", "I500,01\n",
+                            "I500,0,1\n", "I500, 0\n", "I-1,0\n", "I4294967296,1\n",
+                            "W60000,0\n"})
     assert(parseFmDx(bytes(input), command) == ParseResult::InvalidArgument);
 }
 
@@ -112,7 +119,7 @@ static void testStreaming() {
   const struct {
     Id id;
     uint32_t value;
-  } expected[] = {{Id::Mode, 1}, {Id::Volume, 2}, {Id::Startup, 0}};
+  } expected[] = {{Id::Mode, 1}, {Id::Volume, 2}, {Id::StartSession, 0}};
   size_t count = 0;
   ByteSpan frame;
   for (uint8_t byte : std::string("M1\nY2\nx\n")) {

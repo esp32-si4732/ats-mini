@@ -19,7 +19,7 @@ ParseResult parseFmDx(ByteSpan frame, FmDxCommand& out) {
   switch (text.data[0]) {
     case 'x':
     case 'X':
-      out.id = text.data[0] == 'x' ? Id::Startup : Id::Shutdown;
+      out.id = text.data[0] == 'x' ? Id::StartSession : Id::EndSession;
       return value.size == 0 ? ParseResult::Ready : ParseResult::InvalidSyntax;
     case 'M': out.id = Id::Mode; break;
     case 'T': out.id = Id::Tune; break;
@@ -28,8 +28,18 @@ ParseResult parseFmDx(ByteSpan frame, FmDxCommand& out) {
     case 'A': out.id = Id::Agc; break;
     case 'W': out.id = Id::Bandwidth; break;
     case 'Y': out.id = Id::Volume; break;
-    case 'B': out.id = Id::OutputMode; break;
-    case 'I': out.id = Id::Quality; break;
+    case 'B': out.id = Id::ForcedMono; break;
+    case 'I': {
+      out.id = Id::ReportInterval;
+      Cursor cursor(value);
+      ByteSpan interval;
+      if (cursor.field(',', interval)) {
+        // Accept XDR-GTK's fast-detector flag; only the interval is applied.
+        if (!equal(cursor.rest, "0") && !equal(cursor.rest, "1")) return ParseResult::InvalidArgument;
+        value = interval;
+      }
+      break;
+    }
     case 'Q':
       out.id = Id::Squelch;
       if (value.size == 0) return ParseResult::InvalidSyntax;
