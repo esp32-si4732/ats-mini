@@ -79,6 +79,7 @@ uint8_t FmRegionIdx = 0;                // FM Region
 uint16_t currentBrt = 130;              // Display brightness, range = 10 to 255 in steps of 5
 uint16_t currentSleep = DEFAULT_SLEEP;  // Display sleep timeout, range = 0 to 255 in steps of 5
 long elapsedSleep = millis();           // Display sleep timer
+bool dialVolume = false;                // Main-screen dial controls volume
 bool encoderAcceleration = true;        // Accelerate fast encoder rotation
 bool zoomMenu = false;                  // Display zoomed menu item
 int8_t scrollDirection = 1;             // Menu scroll direction
@@ -709,6 +710,7 @@ bool handleRotation(int16_t enc, int16_t accelerated, bool pressed)
     switch(currentCmd)
     {
       case CMD_NONE:
+      case CMD_TUNE:
         currentCmd = CMD_FREQ;
         changed = true;
         break;
@@ -724,9 +726,11 @@ bool handleRotation(int16_t enc, int16_t accelerated, bool pressed)
   }
   else
   {
-    switch(currentCmd)
+    uint16_t cmd = currentCmd;
+    if(cmd == CMD_NONE) cmd = dialVolume ? CMD_VOLUME : CMD_TUNE;
+    switch(cmd)
     {
-      case CMD_NONE:
+      case CMD_TUNE:
       case CMD_SCAN:
         changed = doTune(accelerated);
         prefsRequestSave(SAVE_CUR_BAND);
@@ -740,7 +744,7 @@ bool handleRotation(int16_t enc, int16_t accelerated, bool pressed)
         prefsRequestSave(SAVE_CUR_BAND);
         break;
       default:
-        changed = doSideBar(currentCmd, enc, accelerated);
+        changed = doSideBar(cmd, enc, accelerated);
         break;
     }
   }
@@ -751,6 +755,7 @@ bool handleRotation(int16_t enc, int16_t accelerated, bool pressed)
 // Shared by the physical button, BLE HID, and ad hoc e/E commands.
 bool handleClick(bool shortPress)
 {
+  const uint16_t shortcut = dialVolume ? CMD_TUNE : CMD_VOLUME;
   elapsedSleep = elapsedCommand = millis();
   if(sleepOn())
   {
@@ -759,7 +764,9 @@ bool handleClick(bool shortPress)
     else if(sleepModeIdx == SLEEP_UNLOCKED)
     {
       if(shortPress && currentCmd == CMD_NONE)
-        currentCmd = CMD_VOLUME;
+        currentCmd = shortcut;
+      else if(currentCmd == CMD_TUNE)
+        currentCmd = CMD_NONE;
       else if(currentCmd == CMD_VOLUME)
         clickHandler(currentCmd, shortPress);
     }
@@ -770,7 +777,7 @@ bool handleClick(bool shortPress)
     if(currentCmd != CMD_NONE)
       currentCmd = CMD_NONE;
     else
-      currentCmd = shortPress ? CMD_VOLUME : CMD_MENU;
+      currentCmd = shortPress ? shortcut : CMD_MENU;
   }
   // Waking the display or loading schedules can take time.
   elapsedSleep = elapsedCommand = millis();
@@ -874,7 +881,7 @@ void loop()
   if(needRedraw) background_timer = currentTime;
   if((currentTime - background_timer) > BACKGROUND_REFRESH_TIME)
   {
-    if(currentCmd == CMD_NONE) needRedraw = true;
+    if(currentCmd == CMD_NONE || currentCmd == CMD_TUNE) needRedraw = true;
     background_timer = currentTime;
   }
 

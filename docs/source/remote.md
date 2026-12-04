@@ -105,8 +105,8 @@ The ad hoc protocol is the main remote-control protocol. It can be used over:
 
 | Button       | Function            | Comments                                                                                         |
 |--------------|---------------------|--------------------------------------------------------------------------------------------------|
-| <kbd>R</kbd> | Rotate Encoder Up   | Tune the frequency up, scroll the menu, etc                                                      |
-| <kbd>r</kbd> | Rotate Encoder Down | Tune the frequency down, scroll the menu, etc                                                    |
+| <kbd>R</kbd> | Rotate Encoder Up   | Same effect as turning the dial clockwise                                                        |
+| <kbd>r</kbd> | Rotate Encoder Down | Same effect as turning the dial counter-clockwise                                                    |
 | <kbd>e</kbd> | Encoder Click       | The <kbd>e</kbd> emulates a single click and can not be used for preferences reset or long press |
 | <kbd>E</kbd> | Encoder Short Press | The <kbd>E</kbd> emulates a short press (>0.5 sec)                                               |
 | <kbd>V</kbd> | Volume Up           |                                                                                                  |

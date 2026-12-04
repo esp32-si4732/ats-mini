@@ -12,6 +12,7 @@
 // Commands
 #define CMD_NONE       0x0000
 #define CMD_FREQ       0x0100
+#define CMD_TUNE       0x0200 // Temporary main-screen tuning shortcut
 #define CMD_BAND       0x1000 //-MENU MODE starts here
 #define CMD_VOLUME     0x1100 // |
 #define CMD_AGC        0x1200 // |

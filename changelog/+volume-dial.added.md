@@ -1,0 +1,1 @@
+Hold the Volume menu item for half a second to switch the main dial between tuning and volume. The radio remembers your choice and highlights the Vol: label when the dial controls volume. See [discussion #413](https://github.com/esp32-si4732/ats-mini/discussions/413).
