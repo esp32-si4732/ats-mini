@@ -12,6 +12,7 @@
 #include "Storage.h"
 
 #include <time.h>
+#include <WiFi.h>
 
 //
 // Bands Menu
@@ -1476,7 +1477,9 @@ static void clickSettings(int cmd, bool shortPress)
       break;
 
     case MENU_LOADEIBI:
+      WiFi.setSleep(false);
       eibiLoadSchedule();
+      WiFi.setSleep(true);
       break;
   }
 }

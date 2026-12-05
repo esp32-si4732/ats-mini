@@ -435,10 +435,20 @@ bool eibiLoadSchedule()
       return(false);
     }
 
-    if(!stream->available()) delay(1);
-    else
+    size_t room = sizeof(charBuf) - charCnt;
+    if(totalLen>=0 && room>size_t(totalLen-byteCnt)) room = totalLen-byteCnt;
+    int count = stream->read((uint8_t *)charBuf + charCnt, room);
+    if(count<=0)
     {
-      char c = stream->read();
+      delay(1);
+      continue;
+    }
+
+    // Consume the new bytes in place. After a newline, charCnt trails the read position.
+    const int end = charCnt + count;
+    for(int pos = charCnt ; pos<end ; ++pos)
+    {
+      char c = charBuf[pos];
       byteCnt++;
 
       if(c!='\n' && charCnt<sizeof(charBuf)-1) charBuf[charCnt++] = c;
