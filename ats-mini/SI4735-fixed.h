@@ -165,15 +165,16 @@ class SI4735_fixed: public SI4735
 
     // AM patch loading without SSB-specific properties. A null content
     // pointer restores stock AM when setAM() would otherwise skip power-up.
-    void loadAMPatch(const uint8_t *content, uint16_t size)
+    bool loadAMPatch(const uint8_t *content, size_t size)
     {
       if(content)
       {
+        if(!size || size % 8) return false;
         queryLibraryId();
         setPowerUp(ctsIntEnable, 0, 1, currentClockType, AM_CURRENT_MODE, currentAudioMode);
         radioPowerUp();
         delay(50);
-        downloadPatch(content, size);
+        if(!transferPatch(content, size)) return false;
         delay(25);
       }
       else
@@ -187,6 +188,7 @@ class SI4735_fixed: public SI4735
       currentSsbStatus = 0;
       currentFrequencyParams.arg.USBLSB = 0;
       lastMode = AM_CURRENT_MODE;
+      return true;
     }
 
     // Borrow the four big-endian blocks and packed error byte from the last FIFO read.
@@ -377,23 +379,38 @@ class SI4735_fixed: public SI4735
     bool loadSSBPatch(const uint8_t *content, size_t size, uint8_t bandwidth)
     {
       if(!content || !size || size % 8) return false;
+      queryLibraryId();
+      patchPowerUp();
+      delay(50);
+
+      if(!transferPatch(content, size)) return false;
+
+      // AUDIOBW - SSB audio bandwidth in kHz (0=1.2 default, 1=2.2, 2=3, 3=4, 4=0.5, 5=1).
+      // SBCUTFLT - sideband cutoff filter for the band-pass and low-pass filters (0 or 1).
+      // AVC_DIVIDER - 0 for SSB mode, 3 for SYNC mode.
+      // AVCEN - automatic volume control (0=disabled, 1=enabled by default).
+      // SMUTESEL - soft mute based on RSSI or SNR (0 or 1).
+      // DSP_AFCDIS - 0 for SYNC mode with AFC enabled, 1 for SSB mode with AFC disabled.
+      setSSBConfig(bandwidth, 1, 0, 0, 0, 1);
+      delay(25);
+      return true;
+    }
+
+  private:
+    bool transferPatch(const uint8_t *content, size_t size)
+    {
       const uint32_t cpuMHz = getCpuFrequencyMhz();
       const uint32_t busHz = Wire.getClock();
       if(!busHz || !setCpuFrequencyMhz(240)) return false;
 
-      bool loaded = Wire.setClock(1000000) && applySSBPatch(content, size, bandwidth);
+      bool loaded = Wire.setClock(1000000) && writePatchRecords(content, size);
       bool busRestored = Wire.setClock(busHz);
       bool cpuRestored = setCpuFrequencyMhz(cpuMHz);
       return loaded && busRestored && cpuRestored;
     }
 
-  private:
-    bool applySSBPatch(const uint8_t *content, size_t size, uint8_t bandwidth)
+    bool writePatchRecords(const uint8_t *content, size_t size)
     {
-      queryLibraryId();
-      patchPowerUp();
-      delay(50);
-
       if(!waitForCTS()) return false;
       for(size_t offset = 0; offset < size; offset += 8)
       {
@@ -404,15 +421,6 @@ class SI4735_fixed: public SI4735
         delayMicroseconds(30);
         if(!waitForCTS()) return false;
       }
-
-      // AUDIOBW - SSB audio bandwidth in kHz (0=1.2 default, 1=2.2, 2=3, 3=4, 4=0.5, 5=1).
-      // SBCUTFLT - sideband cutoff filter for the band-pass and low-pass filters (0 or 1).
-      // AVC_DIVIDER - 0 for SSB mode, 3 for SYNC mode.
-      // AVCEN - automatic volume control (0=disabled, 1=enabled by default).
-      // SMUTESEL - soft mute based on RSSI or SNR (0 or 1).
-      // DSP_AFCDIS - 0 for SYNC mode with AFC enabled, 1 for SSB mode with AFC disabled.
-      setSSBConfig(bandwidth, 1, 0, 0, 0, 1);
-      delay(25);
       return true;
     }
 };
