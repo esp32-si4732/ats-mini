@@ -4,6 +4,24 @@ The user manual is available at <https://esp32-si4732.github.io/ats-mini/manual.
 
 <!-- towncrier release notes start -->
 
+## 2.49 (2026-12-05)
+
+
+### Added
+
+- Hold the Volume menu item for half a second to switch the main dial between tuning and volume. The radio remembers your choice and highlights the Vol: label when the dial controls volume. See [discussion #413](https://github.com/esp32-si4732/ats-mini/discussions/413).
+
+
+### Changed
+
+- EXPERIMENTAL: Switching to SSB loads the patch faster and reports a failed transfer.
+- EiBi schedules download faster. Firmware updates also download faster in Wi-Fi Connect mode.
+
+
+### Fixed
+
+- Fixed incorrect password errors when connecting with XDR-GTK over TCP and allowed its signal-report interval setting to take effect.
+
 ## 2.48 (2026-11-30)
 
 
