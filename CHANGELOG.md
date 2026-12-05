@@ -4,6 +4,13 @@ The user manual is available at <https://esp32-si4732.github.io/ats-mini/manual.
 
 <!-- towncrier release notes start -->
 
+## 2.50 (2026-12-05)
+
+
+### Changed
+
+- Custom AM patches load faster, and the receiver reports a failed transfer.
+
 ## 2.49 (2026-12-05)
 
 
