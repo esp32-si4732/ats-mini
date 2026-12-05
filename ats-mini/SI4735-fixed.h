@@ -354,36 +354,65 @@ class SI4735_fixed: public SI4735
     }
   }
 
-#if 0
-    // Speeding up SI4735::downloadPatch() function
-    bool downloadPatch(const uint8_t *ssb_patch_content, const uint16_t ssb_patch_content_size)
+    // The first byte of every response is STATUS. Use the buffer only on success.
+    bool readReadyResponse(uint8_t *response, size_t length)
     {
-      for(uint16_t offset=0 ; offset<ssb_patch_content_size ; offset+=8)
+      if(!response || !length) return false;
+      uint32_t started = millis();
+      do
+      {
+        if(Wire.requestFrom(deviceAddress, length) != length) return false;
+        for(size_t i = 0; i < length; i++) response[i] = Wire.read();
+        if(response[0] & 0x80) return !(response[0] & 0x40); // CTS, ERR
+      } while(millis() - started < 20);
+      return false;
+    }
+
+    bool waitForCTS()
+    {
+      uint8_t status;
+      return readReadyResponse(&status, 1);
+    }
+
+    bool loadSSBPatch(const uint8_t *content, size_t size, uint8_t bandwidth)
+    {
+      if(!content || !size || size % 8) return false;
+      const uint32_t cpuMHz = getCpuFrequencyMhz();
+      const uint32_t busHz = Wire.getClock();
+      if(!busHz || !setCpuFrequencyMhz(240)) return false;
+
+      bool loaded = Wire.setClock(1000000) && applySSBPatch(content, size, bandwidth);
+      bool busRestored = Wire.setClock(busHz);
+      bool cpuRestored = setCpuFrequencyMhz(cpuMHz);
+      return loaded && busRestored && cpuRestored;
+    }
+
+  private:
+    bool applySSBPatch(const uint8_t *content, size_t size, uint8_t bandwidth)
+    {
+      queryLibraryId();
+      patchPowerUp();
+      delay(50);
+
+      if(!waitForCTS()) return false;
+      for(size_t offset = 0; offset < size; offset += 8)
       {
         Wire.beginTransmission(deviceAddress);
-
-        for(uint16_t i=0 ; i<8 ; i++)
-          Wire.write(pgm_read_byte_near(ssb_patch_content + (i + offset)));
-
-        Wire.endTransmission();
-        waitToSend();
+        size_t queued = Wire.write(content + offset, 8);
+        if(Wire.endTransmission() || queued != 8) return false;
+        // Let the patch command run before the first status read.
+        delayMicroseconds(30);
+        if(!waitForCTS()) return false;
       }
 
-      delayMicroseconds(250);
+      // AUDIOBW - SSB audio bandwidth in kHz (0=1.2 default, 1=2.2, 2=3, 3=4, 4=0.5, 5=1).
+      // SBCUTFLT - sideband cutoff filter for the band-pass and low-pass filters (0 or 1).
+      // AVC_DIVIDER - 0 for SSB mode, 3 for SYNC mode.
+      // AVCEN - automatic volume control (0=disabled, 1=enabled by default).
+      // SMUTESEL - soft mute based on RSSI or SNR (0 or 1).
+      // DSP_AFCDIS - 0 for SYNC mode with AFC enabled, 1 for SSB mode with AFC disabled.
+      setSSBConfig(bandwidth, 1, 0, 0, 0, 1);
+      delay(25);
       return true;
     }
-
-    // Using the new downloadPatch() function here
-    void loadPatch(const uint8_t *ssb_patch_content, const uint16_t ssb_patch_content_size, uint8_t ssb_audiobw)
-    {
-      queryLibraryId();                                                                                                       patchPowerUp();
-      delay(50);                                                                                                              downloadPatch(ssb_patch_content, ssb_patch_content_size);                                                               // Parameters                                                                                                           // AUDIOBW - SSB Audio bandwidth; 0 = 1.2kHz (default); 1=2.2kHz; 2=3kHz; 3=4kHz; 4=500Hz; 5=1kHz;
-      // SBCUTFLT SSB - side band cutoff filter for band passand low pass filter ( 0 or 1)                                    // AVC_DIVIDER  - set 0 for SSB mode; set 3 for SYNC mode.
-      // AVCEN - SSB Automatic Volume Control (AVC) enable; 0=disable; 1=enable (default).
-      // SMUTESEL - SSB Soft-mute Based on RSSI or SNR (0 or 1).
-      // DSP_AFCDIS - DSP AFC Disable or enable; 0=SYNC MODE, AFC enable; 1=SSB MODE, AFC disable.
-      setSSBConfig(ssb_audiobw, 1, 0, 0, 0, 1);
-      delay(25);
-    }
-#endif
 };

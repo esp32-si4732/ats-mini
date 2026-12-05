@@ -1580,7 +1580,7 @@ void selectBand(uint8_t idx, bool drawLoadingPatch)
   currentMode = bands[bandIdx].bandMode;
 
   // Load the selected DSP patch as needed
-  loadDSPPatch(getCurrentBandwidth()->idx, drawLoadingPatch);
+  if(!loadDSPPatch(getCurrentBandwidth()->idx, drawLoadingPatch)) return;
 
   // Switch radio to the selected band
   useBand(&bands[bandIdx]);
