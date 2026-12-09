@@ -59,8 +59,6 @@ You can do all of the above using the `make` command as well:
 LILYGO_SI473X=1 PORT=/dev/tty.usbmodem14401 make upload
 ```
 
-When adding, removing, or renaming firmware source or header files, update the `SRC` and `HEADERS` lists in `ats-mini/Makefile` so `make` tracks the correct build dependencies.
-
 ## Decoding stack traces
 
 To decode a stack trace (printed via serial port) use the following tool: <https://esphome.github.io/esp-stacktrace-decoder/>
