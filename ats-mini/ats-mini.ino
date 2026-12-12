@@ -785,6 +785,20 @@ bool handleClick(bool shortPress)
 }
 
 //
+// Power the receiver up again after the alarm sleep modes turned it off
+//
+void receiverPowerUp()
+{
+  rx.setup(RESET_PIN, MW_BAND_TYPE);
+  // The reset discards any DSP patch and receiver configuration
+  patchesForget();
+  if(AUDIO_MUTE >= 0) enableAmp();
+  selectBand(bandIdx, false);
+  rx.setVolume(volume);
+  rx.setMaxSeekTime(SEEK_TIMEOUT);
+}
+
+//
 // Main event loop
 //
 void loop()

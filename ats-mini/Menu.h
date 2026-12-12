@@ -51,7 +51,11 @@
 #define CMD_OFFTIMER   0x3600 // |
 #define CMD_ANTCAP     0x3700 // |
 #define CMD_ENC_ACCEL  0x3800 // |
-#define CMD_AMP_CLASS  0x3900 //-+
+#define CMD_AMP_CLASS  0x3900 // |
+#define CMD_ALARMTIME  0x3A00 // |
+#define CMD_ALARM      0x3B00 // |
+#define CMD_ALARM_DISPLAY 0x3C00 // |
+#define CMD_ALARM_BRT  0x3D00 //-+
 
 // UI Layouts
 #define UI_DEFAULT  0

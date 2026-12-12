@@ -56,9 +56,17 @@ static constexpr const lgfx::IFont* FONT_DIGITS  = &lgfx::fonts::Font7;  // 48px
 #define FM_STEREO_MONO 1 // Force mono audio
 
 // Sleep modes
-#define SLEEP_LOCKED   0 // Lock the encoder
-#define SLEEP_UNLOCKED 1 // Do not lock the encoder
-#define SLEEP_LIGHT    2 // ESP32 light sleep
+#define SLEEP_ALARM      0 // Receiver off, ESP32 light sleep, wake up at the alarm time
+#define SLEEP_CLOCK      1 // Receiver off, ESP32 light sleep, show the time on a dimmed display
+#define SLEEP_LOCKED     2 // Lock the encoder
+#define SLEEP_UNLOCKED   3 // Do not lock the encoder
+#define SLEEP_LIGHT      4 // ESP32 light sleep
+
+// Alarm
+#define ALARM_DEFAULT_TIME (7 * 60) // Minutes since local midnight
+#define ALARM_DISPLAY_OFF   0       // Alarm sleep mode turns the display off
+#define ALARM_DISPLAY_CLOCK 1       // Alarm sleep mode shows the clock and an alarm symbol
+#define ALARM_CLOCK_BRIGHTNESS 10   // Default backlight level while showing the clock in sleep
 
 #if defined(LILYGO_SI473X)
 
@@ -205,6 +213,9 @@ extern uint16_t currentCmd;
 extern uint16_t currentBrt;
 extern uint16_t currentSleep;
 extern uint8_t sleepModeIdx;
+extern uint16_t alarmTime;
+extern uint8_t alarmDisplayIdx;
+extern uint8_t alarmClockBrt;
 extern bool zoomMenu;
 extern int8_t scrollDirection;
 extern bool encoderHalfStep;
