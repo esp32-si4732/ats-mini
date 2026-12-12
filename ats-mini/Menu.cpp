@@ -364,7 +364,7 @@ static uint8_t dateTimeSecond;
 #define ALARM_MENU_DISPLAY 1
 #define ALARM_MENU_BRT     2
 
-static const char *const alarmMenu[] = { "Alarmtime", "Sleep Display", "Brightness Clock" };
+static const char *const alarmMenu[] = { "Alarmtime", "Sleep Display", "Brightness CK" };
 static const char *const alarmDisplayDesc[] = { "Off", "Clock" };
 static int8_t alarmMenuIdx = ALARM_MENU_TIME;
 

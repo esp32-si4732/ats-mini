@@ -76,7 +76,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Alarm** - Settings for the Alarm sleep mode. Click an entry to change it, short press to return to the Alarm menu.
   * **Alarmtime** - Local time (hours and minutes) at which the receiver wakes up. Turn the encoder to change the value, click to switch between hours and minutes.
   * **Sleep Display** - Off - turn the display off; Clock - show the current time on a dimmed display together with an alarm symbol and the alarm time.
-  * **Brightness Clock** - Display brightness of the sleep clock (1...255, default 10).
+  * **Brightness CK** - Display brightness of the sleep clock (1...255, default 10).
 * **Off Timer** - Short press the menu entry to shut down immediately into deep sleep, or click to adjust the timer (5–240 minutes, in 5-minute steps). While adjusting, turn the encoder to start or restart the timer; short press to disable it (Off). The remaining time alternates with the date and time in the info panel. The timer works during sleep and restarts on each power-up. After shutdown, cycle the power switch or press reset to restart the receiver. This is not a true power-off state: the receiver still draws some current.
 * **Theme** - Color theme.
 * **UI Layout** - Alternative UI layouts. For now there is just one alternative UI with large S-meter and S/N-meter.
