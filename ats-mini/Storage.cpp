@@ -227,9 +227,11 @@ void prefsSave(uint32_t items)
     prefs.putUChar("RDSMode",     rdsModeIdx);     // RDS mode
     // Alarm modes were added in front of the old sleep modes; keep the old
     // key compatible with earlier firmware (unknown modes fall back to Locked).
-    prefs.putUChar("SleepMode2",  sleepModeIdx);   // Sleep mode
+    prefs.putUChar("SleepMode3",  sleepModeIdx);   // Sleep mode
     prefs.putUChar("SleepMode",   sleepModeIdx >= SLEEP_LOCKED ? sleepModeIdx - SLEEP_LOCKED : 0);
     prefs.putUShort("AlarmTime",  alarmTime);      // Alarm time, minutes since local midnight
+    prefs.putUChar("AlarmDisplay", alarmDisplayIdx); // Alarm sleep display
+    prefs.putUChar("AlarmBrt",    alarmClockBrt);  // Sleep clock brightness
     prefs.putUChar("ZoomMenu",    zoomMenu);       // TRUE: Zoom menu
     prefs.putBool("ScrollDir", scrollDirection<0); // TRUE: Reverse scroll
     prefs.putBool("DialVolume", dialVolume);
@@ -322,13 +324,17 @@ bool prefsLoad(uint32_t items)
     offTimerMinutes = prefs.getUShort("OffTimer", 0);
     themeIdx       = prefs.getUChar("Theme", themeIdx);         // Color theme
     rdsModeIdx     = prefs.getUChar("RDSMode", rdsModeIdx);     // RDS mode
-    if(prefs.isKey("SleepMode2"))
-      sleepModeIdx = prefs.getUChar("SleepMode2", sleepModeIdx); // Sleep mode
+    if(prefs.isKey("SleepMode3"))
+      sleepModeIdx = prefs.getUChar("SleepMode3", sleepModeIdx); // Sleep mode
     else if(prefs.isKey("SleepMode"))
       sleepModeIdx = prefs.getUChar("SleepMode", 0) + SLEEP_LOCKED; // Sleep mode, older firmware
     if(sleepModeIdx >= getTotalSleepModes()) sleepModeIdx = SLEEP_LOCKED;
     alarmTime      = prefs.getUShort("AlarmTime", alarmTime);   // Alarm time
     if(alarmTime >= 24 * 60) alarmTime = ALARM_DEFAULT_TIME;
+    alarmDisplayIdx = prefs.getUChar("AlarmDisplay", alarmDisplayIdx); // Alarm sleep display
+    if(alarmDisplayIdx > ALARM_DISPLAY_CLOCK) alarmDisplayIdx = ALARM_DISPLAY_OFF;
+    alarmClockBrt  = prefs.getUChar("AlarmBrt", alarmClockBrt);  // Sleep clock brightness
+    if(!alarmClockBrt) alarmClockBrt = ALARM_CLOCK_BRIGHTNESS;
     zoomMenu       = prefs.getUChar("ZoomMenu", zoomMenu);      // TRUE: Zoom menu
     scrollDirection = prefs.getBool("ScrollDir", scrollDirection<0)? -1:1; // TRUE: Reverse scroll
     dialVolume = prefs.getBool("DialVolume", false);

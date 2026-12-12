@@ -151,7 +151,7 @@ static const char *menu[] =
 #define MENU_UTCOFFSET    2
 #define MENU_SLEEP        3
 #define MENU_SLEEPMODE    4
-#define MENU_ALARMTIME    5
+#define MENU_ALARM        5
 #define MENU_OFFTIMER     6
 #define MENU_THEME        7
 #define MENU_UI           8
@@ -186,7 +186,7 @@ static const char *settings[] =
   "UTC Offset",
   "Sleep Timer",
   "Sleep Mode",
-  "Alarmtime",
+  "Alarm",
   "Off Timer",
   "Theme",
   "UI Layout",
@@ -276,7 +276,7 @@ int getTotalRDSModes() { return(ITEM_COUNT(rdsMode)); }
 
 uint8_t sleepModeIdx = SLEEP_LOCKED;
 const char *const sleepModeDesc[] =
-{ "Alarm", "Alarmclock", "Clock", "Locked", "Unlocked", "CPU Sleep" };
+{ "Alarm", "Clock", "Locked", "Unlocked", "CPU Sleep" };
 
 int getTotalSleepModes() { return(ITEM_COUNT(sleepModeDesc)); }
 
@@ -355,6 +355,18 @@ static uint8_t dateTimeDay;
 static uint8_t dateTimeHour;
 static uint8_t dateTimeMinute;
 static uint8_t dateTimeSecond;
+
+//
+// Alarm Menu
+//
+
+#define ALARM_MENU_TIME    0
+#define ALARM_MENU_DISPLAY 1
+#define ALARM_MENU_BRT     2
+
+static const char *const alarmMenu[] = { "Alarmtime", "Sleep Display", "Brightness Clock" };
+static const char *const alarmDisplayDesc[] = { "Off", "Clock" };
+static int8_t alarmMenuIdx = ALARM_MENU_TIME;
 
 // Alarm time editor: false = hours, true = minutes
 static bool alarmTimeMinutes = false;
@@ -797,9 +809,39 @@ static void doAlarmTime(int16_t enc)
 
 static void clickAlarmTime(bool shortPress)
 {
-  // Click switches between hours and minutes, short press closes the editor
+  // Click switches between hours and minutes, short press returns to the Alarm menu
   if(!shortPress) alarmTimeMinutes = !alarmTimeMinutes;
-  else currentCmd = CMD_NONE;
+  else currentCmd = CMD_ALARM;
+}
+
+static void doAlarmMenu(int16_t enc)
+{
+  alarmMenuIdx = wrap_range(alarmMenuIdx, enc, 0, LAST_ITEM(alarmMenu));
+}
+
+static void clickAlarmMenu(bool shortPress)
+{
+  switch(alarmMenuIdx)
+  {
+    case ALARM_MENU_TIME:
+      alarmTimeMinutes = false;
+      currentCmd = CMD_ALARMTIME;
+      break;
+    case ALARM_MENU_DISPLAY: currentCmd = CMD_ALARM_DISPLAY; break;
+    case ALARM_MENU_BRT:     currentCmd = CMD_ALARM_BRT;     break;
+  }
+}
+
+static void doAlarmDisplay(int16_t enc)
+{
+  alarmDisplayIdx = wrap_range(alarmDisplayIdx, enc, 0, LAST_ITEM(alarmDisplayDesc));
+  prefsRequestSave(SAVE_SETTINGS);
+}
+
+static void doAlarmBrt(int16_t enc)
+{
+  alarmClockBrt = clamp_range(alarmClockBrt, enc, 1, 255);
+  prefsRequestSave(SAVE_SETTINGS);
 }
 
 //
@@ -1479,9 +1521,9 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_SLEEP:      currentCmd = CMD_SLEEP;      break;
     case MENU_SLEEPMODE:  currentCmd = CMD_SLEEPMODE;  break;
-    case MENU_ALARMTIME:
-      alarmTimeMinutes = false;
-      currentCmd = CMD_ALARMTIME;
+    case MENU_ALARM:
+      alarmMenuIdx = ALARM_MENU_TIME;
+      currentCmd = CMD_ALARM;
       break;
     case MENU_UTCOFFSET:  currentCmd = CMD_UTCOFFSET;  break;
     case MENU_USBMODE:    currentCmd = CMD_USBMODE;    break;
@@ -1552,6 +1594,9 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_UTCOFFSET:  doUTCOffset(scrollDirection * enc);break;
     case CMD_DATETIME:   doDateTime(enc);break;
     case CMD_ALARMTIME:  doAlarmTime(enc);break;
+    case CMD_ALARM:      doAlarmMenu(scrollDirection * enc);break;
+    case CMD_ALARM_DISPLAY: doAlarmDisplay(scrollDirection * enc);break;
+    case CMD_ALARM_BRT:  doAlarmBrt(enca);break;
     case CMD_SQUELCH:    doSquelch(enca);break;
     case CMD_UPDATEFW:   updateFwIdx = wrap_range(updateFwIdx, scrollDirection * enc, 0, LAST_ITEM(updateFwActions));break;
     case CMD_ABOUT:      doAbout(enc);break;
@@ -1589,6 +1634,9 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_FREQ:     return(clickFreq(shortPress));
     case CMD_DATETIME: clickDateTime(shortPress);break;
     case CMD_ALARMTIME: clickAlarmTime(shortPress);break;
+    case CMD_ALARM:    clickAlarmMenu(shortPress);break;
+    case CMD_ALARM_DISPLAY:
+    case CMD_ALARM_BRT: currentCmd = CMD_ALARM;break;
     default:           return(false);
   }
 
@@ -1982,8 +2030,8 @@ static void drawAlarmTime(int x, int y)
   char time[8];
   snprintf(time, sizeof(time), "%02u:%02u", alarmTime / 60, alarmTime % 60);
 
-  drawCommon(settings[MENU_ALARMTIME], x, y);
-  drawZoomedOption(settings[MENU_ALARMTIME]);
+  drawCommon(alarmMenu[ALARM_MENU_TIME], x, y);
+  drawZoomedOption(alarmMenu[ALARM_MENU_TIME]);
 
   int center = x + MENU_WIDTH / 2;
   spr.setTextDatum(MC_DATUM);
@@ -1992,6 +2040,38 @@ static void drawAlarmTime(int x, int y)
   drawMenuText("(Local)", center, 91 + y, FONT_SMALL);
 
   drawDateTimeHighlight(time, alarmTimeMinutes ? 3 : 0, 2, center, 64 + y);
+}
+
+static void drawAlarmMenu(int x, int y)
+{
+  drawCommon(settings[MENU_ALARM], x, y, true);
+
+  int count = ITEM_COUNT(alarmMenu);
+  for(int i=-2 ; i<3 ; i++)
+  {
+    drawOptionRow(alarmMenu[abs((alarmMenuIdx+count+i)%count)], x, y, i);
+  }
+}
+
+static void drawAlarmDisplay(int x, int y)
+{
+  drawCommon(alarmMenu[ALARM_MENU_DISPLAY], x, y, true);
+
+  int count = ITEM_COUNT(alarmDisplayDesc);
+  for(int i=-2 ; i<3 ; i++)
+  {
+    drawOptionRow(alarmDisplayDesc[abs((alarmDisplayIdx+count+i)%count)], x, y, i);
+  }
+}
+
+static void drawAlarmBrt(int x, int y)
+{
+  drawCommon(alarmMenu[ALARM_MENU_BRT], x, y);
+  drawZoomedOption(alarmMenu[ALARM_MENU_BRT]);
+  spr.setTextDatum(MC_DATUM);
+
+  spr.setTextColor(TH.menu_param);
+  spr.drawNumber(alarmClockBrt, x + MENU_WIDTH / 2, 60+y, FONT_LARGE);
 }
 
 static void drawMemory(int x, int y)
@@ -2408,6 +2488,9 @@ void drawSideBar(uint16_t cmd, int x, int y)
     case CMD_UTCOFFSET:  drawUTCOffset(x, y);  break;
     case CMD_DATETIME:   drawDateTime(x, y);   break;
     case CMD_ALARMTIME:  drawAlarmTime(x, y);  break;
+    case CMD_ALARM:      drawAlarmMenu(x, y);  break;
+    case CMD_ALARM_DISPLAY: drawAlarmDisplay(x, y); break;
+    case CMD_ALARM_BRT:  drawAlarmBrt(x, y);   break;
     case CMD_SQUELCH:    drawSquelch(x, y);    break;
     default:             drawInfo(x, y);       break;
   }

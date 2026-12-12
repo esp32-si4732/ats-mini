@@ -22,6 +22,12 @@ static bool sleep_on = false;
 
 // Alarm time in minutes since local midnight
 uint16_t alarmTime = ALARM_DEFAULT_TIME;
+// What the Alarm sleep mode shows on the display
+uint8_t alarmDisplayIdx = ALARM_DISPLAY_OFF;
+// Backlight level of the sleep clock
+uint8_t alarmClockBrt = ALARM_CLOCK_BRIGHTNESS;
+
+static bool sleepIsAlarmMode();
 
 // esp_timer includes time spent in light sleep and is independent of the clock.
 uint16_t offTimerMinutes = 0;
@@ -83,7 +89,17 @@ void receiverShutdown()
 
 void offTimerTick()
 {
-  if(offTimerDeadline && !offTimerRemainingUs()) receiverShutdown();
+  if(!offTimerDeadline || offTimerRemainingUs()) return;
+
+  if(sleepIsAlarmMode())
+  {
+    // Go to the Alarm or Clock sleep mode instead of shutting down
+    offTimerDeadline = 0;
+    if(!sleep_on) sleepOn(true);
+    return;
+  }
+
+  receiverShutdown();
 }
 
 // Time
@@ -246,7 +262,7 @@ bool muteOn(uint8_t mode, int x, bool muteAmp)
 
 static bool sleepIsAlarmMode()
 {
-  return(sleepModeIdx == SLEEP_ALARM || sleepModeIdx == SLEEP_ALARMCLOCK || sleepModeIdx == SLEEP_CLOCK);
+  return(sleepModeIdx == SLEEP_ALARM || sleepModeIdx == SLEEP_CLOCK);
 }
 
 // Time until the next minute starts, with a small margin to land after it
@@ -336,8 +352,8 @@ static bool sleepButtonWake()
 
 static void sleepAlarmLoop()
 {
-  const bool showClock = sleepModeIdx != SLEEP_ALARM;
-  const bool useAlarm = sleepModeIdx != SLEEP_CLOCK;
+  const bool useAlarm = sleepModeIdx == SLEEP_ALARM;
+  const bool showClock = !useAlarm || alarmDisplayIdx == ALARM_DISPLAY_CLOCK;
   // Do not fire the alarm in the minute the sleep has started
   int lastMinute = clockGetLocalMinutes();
   bool lightSleep = true;
@@ -353,30 +369,18 @@ static void sleepAlarmLoop()
     tft.wakeup();
     delay(120);
     drawSleepClock(clockGet(), useAlarm);
-    lightSleep = sleepBacklightOn(ALARM_CLOCK_BRIGHTNESS);
+    lightSleep = sleepBacklightOn(alarmClockBrt);
   }
-
-  // Restore the regular backlight PWM before an off timer shutdown holds the pin low
-  auto offTimerCheck = [&]()
-  {
-    if(offTimerDeadline && !offTimerRemainingUs())
-    {
-      if(showClock && lightSleep) sleepBacklightOff();
-      receiverShutdown();
-    }
-  };
 
   while(true)
   {
     bool buttonWake = false;
 
-    offTimerCheck();
+    // An expiring off timer keeps this sleep mode
+    offTimerTick();
     if(lightSleep)
     {
-      int64_t wakeUs = usUntilNextMinute();
-      // Never miss the off timer expiry
-      if(offTimerDeadline) wakeUs = min(wakeUs, max(offTimerRemainingUs(), (int64_t)1));
-      esp_sleep_enable_timer_wakeup(wakeUs);
+      esp_sleep_enable_timer_wakeup(usUntilNextMinute());
       esp_sleep_enable_ext0_wakeup((gpio_num_t)ENCODER_PUSH_BUTTON, LOW);
       rtc_gpio_pullup_en((gpio_num_t)ENCODER_PUSH_BUTTON);
       rtc_gpio_pulldown_dis((gpio_num_t)ENCODER_PUSH_BUTTON);
@@ -390,7 +394,6 @@ static void sleepAlarmLoop()
       delay(50);
       buttonWake = digitalRead(ENCODER_PUSH_BUTTON) == LOW;
     }
-    offTimerCheck();
 
     if(buttonWake)
     {
