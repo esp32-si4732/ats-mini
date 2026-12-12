@@ -427,6 +427,9 @@ static void sleepAlarmLoop()
   receiverPowerUp();
   muteOn(MUTE_FORCE, muteOn(MUTE_MAIN) || muteOn(MUTE_SQUELCH));
 
+  // Start a fresh off timer countdown using the configured duration
+  offTimerRestart();
+
   sleepOn(false);
   // Enable WiFi
   netInit(wifiModeIdx);
