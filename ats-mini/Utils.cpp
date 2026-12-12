@@ -1,5 +1,6 @@
 #include <driver/rtc_io.h>
 #include <driver/gpio.h>
+#include <driver/ledc.h>
 #include <esp_timer.h>
 #include "Storage.h"
 #include "BleMode.h"
@@ -9,6 +10,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "Patches.h"
 
 #include <sys/time.h>
 #include <time.h>
@@ -17,6 +19,9 @@ extern ButtonTracker pb1;
 
 // Current sleep status, returned by sleepOn()
 static bool sleep_on = false;
+
+// Alarm time in minutes since local midnight
+uint16_t alarmTime = ALARM_DEFAULT_TIME;
 
 // esp_timer includes time spent in light sleep and is independent of the clock.
 uint16_t offTimerMinutes = 0;
@@ -236,6 +241,195 @@ bool muteOn(uint8_t mode, int x, bool muteAmp)
 }
 
 //
+// Alarm, Alarmclock and Clock sleep modes
+//
+
+static bool sleepIsAlarmMode()
+{
+  return(sleepModeIdx == SLEEP_ALARM || sleepModeIdx == SLEEP_ALARMCLOCK || sleepModeIdx == SLEEP_CLOCK);
+}
+
+// Time until the next minute starts, with a small margin to land after it
+static int64_t usUntilNextMinute()
+{
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  return((int64_t)(59 - tv.tv_sec % 60) * 1000000 + (1000000 - tv.tv_usec) + 50000);
+}
+
+// The regular backlight PWM stops in light sleep. While the clock is shown,
+// drive the backlight from the RC_FAST clock, which keeps running in light sleep.
+#define SLEEP_BL_MODE    LEDC_LOW_SPEED_MODE
+#define SLEEP_BL_TIMER   LEDC_TIMER_3
+#define SLEEP_BL_CHANNEL LEDC_CHANNEL_7
+
+static bool sleepBacklightOn(uint8_t level)
+{
+  ledcDetach(PIN_LCD_BL);
+
+  ledc_timer_config_t timer = {};
+  timer.speed_mode = SLEEP_BL_MODE;
+  timer.duty_resolution = LEDC_TIMER_8_BIT;
+  timer.timer_num = SLEEP_BL_TIMER;
+  timer.freq_hz = 16000;
+  timer.clk_cfg = LEDC_USE_RC_FAST_CLK;
+
+  ledc_channel_config_t channel = {};
+  channel.gpio_num = PIN_LCD_BL;
+  channel.speed_mode = SLEEP_BL_MODE;
+  channel.channel = SLEEP_BL_CHANNEL;
+  channel.timer_sel = SLEEP_BL_TIMER;
+  channel.duty = level;
+  channel.sleep_mode = LEDC_SLEEP_MODE_KEEP_ALIVE;
+
+  if(ledc_timer_config(&timer) == ESP_OK && ledc_channel_config(&channel) == ESP_OK)
+    return(true);
+
+  // Could not keep the backlight on in light sleep, restore the regular PWM
+  ledcAttach(PIN_LCD_BL, 16000, 8);
+  ledcWrite(PIN_LCD_BL, level);
+  return(false);
+}
+
+static void sleepBacklightOff()
+{
+  ledc_channel_config_t channel = {};
+  channel.gpio_num = PIN_LCD_BL;
+  channel.speed_mode = SLEEP_BL_MODE;
+  channel.channel = SLEEP_BL_CHANNEL;
+  channel.timer_sel = SLEEP_BL_TIMER;
+  channel.duty = 0;
+  channel.sleep_mode = LEDC_SLEEP_MODE_NO_ALIVE_NO_PD;
+  ledc_channel_config(&channel);
+  ledc_stop(SLEEP_BL_MODE, SLEEP_BL_CHANNEL, 0);
+  ledc_timer_pause(SLEEP_BL_MODE, SLEEP_BL_TIMER);
+
+  ledc_timer_config_t timer = {};
+  timer.speed_mode = SLEEP_BL_MODE;
+  timer.timer_num = SLEEP_BL_TIMER;
+  timer.deconfigure = true;
+  ledc_timer_config(&timer);
+
+  // Hand the pin back to the regular backlight PWM
+  ledcAttach(PIN_LCD_BL, 16000, 8);
+  ledcWrite(PIN_LCD_BL, 0);
+}
+
+// Wait for a long press after a button wake. Returns true if the receiver should wake up.
+static bool sleepButtonWake()
+{
+  if(currentSleep) return(true); // Short click is enough to exit from sleep if timeout is enabled
+
+  pb1.reset(); // Reset the button state (its timers could be stale due to CPU sleep)
+
+  bool wasLongPressed = false;
+  while(true)
+  {
+    ButtonTracker::State pb1st = pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW, 0);
+    wasLongPressed |= pb1st.isLongPressed;
+    if(wasLongPressed || !pb1st.isPressed) break;
+    delay(100);
+  }
+
+  return(wasLongPressed);
+}
+
+static void sleepAlarmLoop()
+{
+  const bool showClock = sleepModeIdx != SLEEP_ALARM;
+  const bool useAlarm = sleepModeIdx != SLEEP_CLOCK;
+  // Do not fire the alarm in the minute the sleep has started
+  int lastMinute = clockGetLocalMinutes();
+  bool lightSleep = true;
+
+  netStop();
+
+  // Turn the receiver and the amplifier off
+  muteOn(MUTE_FORCE, true, true);
+  rx.powerDown();
+
+  if(showClock)
+  {
+    tft.wakeup();
+    delay(120);
+    drawSleepClock(clockGet(), useAlarm);
+    lightSleep = sleepBacklightOn(ALARM_CLOCK_BRIGHTNESS);
+  }
+
+  // Restore the regular backlight PWM before an off timer shutdown holds the pin low
+  auto offTimerCheck = [&]()
+  {
+    if(offTimerDeadline && !offTimerRemainingUs())
+    {
+      if(showClock && lightSleep) sleepBacklightOff();
+      receiverShutdown();
+    }
+  };
+
+  while(true)
+  {
+    bool buttonWake = false;
+
+    offTimerCheck();
+    if(lightSleep)
+    {
+      int64_t wakeUs = usUntilNextMinute();
+      // Never miss the off timer expiry
+      if(offTimerDeadline) wakeUs = min(wakeUs, max(offTimerRemainingUs(), (int64_t)1));
+      esp_sleep_enable_timer_wakeup(wakeUs);
+      esp_sleep_enable_ext0_wakeup((gpio_num_t)ENCODER_PUSH_BUTTON, LOW);
+      rtc_gpio_pullup_en((gpio_num_t)ENCODER_PUSH_BUTTON);
+      rtc_gpio_pulldown_dis((gpio_num_t)ENCODER_PUSH_BUTTON);
+      esp_light_sleep_start();
+      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+      buttonWake = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER;
+    }
+    else
+    {
+      // Fallback without light sleep: poll the button, the receiver stays off
+      delay(50);
+      buttonWake = digitalRead(ENCODER_PUSH_BUTTON) == LOW;
+    }
+    offTimerCheck();
+
+    if(buttonWake)
+    {
+      if(sleepButtonWake()) break;
+      continue;
+    }
+
+    int minute = clockGetLocalMinutes();
+    if(minute == lastMinute) continue;
+    lastMinute = minute;
+
+    if(showClock) drawSleepClock(clockGet(), useAlarm);
+    if(useAlarm && minute >= 0 && minute == alarmTime) break;
+  }
+
+  // Reenable the pin as well as the display
+  if(lightSleep)
+  {
+    rtc_gpio_pullup_dis((gpio_num_t)ENCODER_PUSH_BUTTON);
+    rtc_gpio_pulldown_dis((gpio_num_t)ENCODER_PUSH_BUTTON);
+    rtc_gpio_deinit((gpio_num_t)ENCODER_PUSH_BUTTON);
+    pinMode(ENCODER_PUSH_BUTTON, INPUT_PULLUP);
+  }
+  if(showClock)
+  {
+    if(lightSleep) sleepBacklightOff();
+    else ledcWrite(PIN_LCD_BL, 0);
+  }
+
+  // Turn the receiver back on, restoring the current band and frequency
+  receiverPowerUp();
+  muteOn(MUTE_FORCE, muteOn(MUTE_MAIN) || muteOn(MUTE_SQUELCH));
+
+  sleepOn(false);
+  // Enable WiFi
+  netInit(wifiModeIdx);
+}
+
+//
 // Turn sleep on (1) or off (0), or get current status (2)
 //
 bool sleepOn(int x)
@@ -253,7 +447,11 @@ bool sleepOn(int x)
     while(pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW).isPressed)
       delay(100);
 
-    if(sleepModeIdx == SLEEP_LIGHT)
+    if(sleepIsAlarmMode())
+    {
+      sleepAlarmLoop();
+    }
+    else if(sleepModeIdx == SLEEP_LIGHT)
     {
       // Disable WiFi
       netStop();
@@ -339,6 +537,16 @@ const char *clockGet()
   gmtime_r(&now, &tm);
   sprintf(text, "%02d:%02d", tm.tm_hour, tm.tm_min);
   return(text);
+}
+
+int clockGetLocalMinutes()
+{
+  if(!clockHasBeenSet) return(-1);
+
+  time_t now = time(NULL) + getCurrentUTCOffset() * 15 * 60;
+  struct tm tm;
+  gmtime_r(&now, &tm);
+  return(tm.tm_hour * 60 + tm.tm_min);
 }
 
 bool clockGetHM(uint8_t *hours, uint8_t *minutes)

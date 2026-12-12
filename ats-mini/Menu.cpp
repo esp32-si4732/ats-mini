@@ -151,26 +151,27 @@ static const char *menu[] =
 #define MENU_UTCOFFSET    2
 #define MENU_SLEEP        3
 #define MENU_SLEEPMODE    4
-#define MENU_OFFTIMER     5
-#define MENU_THEME        6
-#define MENU_UI           7
-#define MENU_ZOOM         8
-#define MENU_SCROLL       9
-#define MENU_ENC_ACCEL    10
-#define MENU_RDS          11
-#define MENU_FM_STEREO    12
-#define MENU_FM_REGION    13
-#define MENU_ANTCAP       14
-#define MENU_AMP_CLASS    15
-#define MENU_CALIBRATION  16
-#define MENU_DSP_PATCHES  17
-#define MENU_LOADEIBI     18
-#define MENU_UPDATEFW     19
-#define MENU_USBMODE      20
-#define MENU_TCPMODE      21
-#define MENU_BLEMODE      22
-#define MENU_WIFIMODE     23
-#define MENU_ABOUT        24
+#define MENU_ALARMTIME    5
+#define MENU_OFFTIMER     6
+#define MENU_THEME        7
+#define MENU_UI           8
+#define MENU_ZOOM         9
+#define MENU_SCROLL       10
+#define MENU_ENC_ACCEL    11
+#define MENU_RDS          12
+#define MENU_FM_STEREO    13
+#define MENU_FM_REGION    14
+#define MENU_ANTCAP       15
+#define MENU_AMP_CLASS    16
+#define MENU_CALIBRATION  17
+#define MENU_DSP_PATCHES  18
+#define MENU_LOADEIBI     19
+#define MENU_UPDATEFW     20
+#define MENU_USBMODE      21
+#define MENU_TCPMODE      22
+#define MENU_BLEMODE      23
+#define MENU_WIFIMODE     24
+#define MENU_ABOUT        25
 
 
 static uint8_t updateFwIdx = 0;
@@ -185,6 +186,7 @@ static const char *settings[] =
   "UTC Offset",
   "Sleep Timer",
   "Sleep Mode",
+  "Alarmtime",
   "Off Timer",
   "Theme",
   "UI Layout",
@@ -274,7 +276,7 @@ int getTotalRDSModes() { return(ITEM_COUNT(rdsMode)); }
 
 uint8_t sleepModeIdx = SLEEP_LOCKED;
 const char *const sleepModeDesc[] =
-{ "Locked", "Unlocked", "CPU Sleep" };
+{ "Alarm", "Alarmclock", "Clock", "Locked", "Unlocked", "CPU Sleep" };
 
 int getTotalSleepModes() { return(ITEM_COUNT(sleepModeDesc)); }
 
@@ -353,6 +355,9 @@ static uint8_t dateTimeDay;
 static uint8_t dateTimeHour;
 static uint8_t dateTimeMinute;
 static uint8_t dateTimeSecond;
+
+// Alarm time editor: false = hours, true = minutes
+static bool alarmTimeMinutes = false;
 
 //
 // UI Layout Menu
@@ -778,6 +783,23 @@ static void clickDateTime(bool shortPress)
     clockSetEpoch(epoch);
 
   currentCmd = CMD_NONE;
+}
+
+static void doAlarmTime(int16_t enc)
+{
+  int hours = alarmTime / 60;
+  int minutes = alarmTime % 60;
+  if(alarmTimeMinutes) minutes = wrap_range(minutes, enc, 0, 59);
+  else hours = wrap_range(hours, enc, 0, 23);
+  alarmTime = hours * 60 + minutes;
+  prefsRequestSave(SAVE_SETTINGS);
+}
+
+static void clickAlarmTime(bool shortPress)
+{
+  // Click switches between hours and minutes, short press closes the editor
+  if(!shortPress) alarmTimeMinutes = !alarmTimeMinutes;
+  else currentCmd = CMD_NONE;
 }
 
 //
@@ -1457,6 +1479,10 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_SLEEP:      currentCmd = CMD_SLEEP;      break;
     case MENU_SLEEPMODE:  currentCmd = CMD_SLEEPMODE;  break;
+    case MENU_ALARMTIME:
+      alarmTimeMinutes = false;
+      currentCmd = CMD_ALARMTIME;
+      break;
     case MENU_UTCOFFSET:  currentCmd = CMD_UTCOFFSET;  break;
     case MENU_USBMODE:    currentCmd = CMD_USBMODE;    break;
     case MENU_TCPMODE:    currentCmd = CMD_TCPMODE;    break;
@@ -1525,6 +1551,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SCROLL:     doScrollDir(enc);break;
     case CMD_UTCOFFSET:  doUTCOffset(scrollDirection * enc);break;
     case CMD_DATETIME:   doDateTime(enc);break;
+    case CMD_ALARMTIME:  doAlarmTime(enc);break;
     case CMD_SQUELCH:    doSquelch(enca);break;
     case CMD_UPDATEFW:   updateFwIdx = wrap_range(updateFwIdx, scrollDirection * enc, 0, LAST_ITEM(updateFwActions));break;
     case CMD_ABOUT:      doAbout(enc);break;
@@ -1561,6 +1588,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
     case CMD_DATETIME: clickDateTime(shortPress);break;
+    case CMD_ALARMTIME: clickAlarmTime(shortPress);break;
     default:           return(false);
   }
 
@@ -1947,6 +1975,23 @@ static void drawDateTime(int x, int y)
     starts[dateTimeField], lengths[dateTimeField], center,
     (dateTimeField <= DATETIME_DAY ? 41 : 64) + y
   );
+}
+
+static void drawAlarmTime(int x, int y)
+{
+  char time[8];
+  snprintf(time, sizeof(time), "%02u:%02u", alarmTime / 60, alarmTime % 60);
+
+  drawCommon(settings[MENU_ALARMTIME], x, y);
+  drawZoomedOption(settings[MENU_ALARMTIME]);
+
+  int center = x + MENU_WIDTH / 2;
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TH.menu_item);
+  drawMenuText(time, center, 64 + y, FONT_SMALL);
+  drawMenuText("(Local)", center, 91 + y, FONT_SMALL);
+
+  drawDateTimeHighlight(time, alarmTimeMinutes ? 3 : 0, 2, center, 64 + y);
 }
 
 static void drawMemory(int x, int y)
@@ -2362,6 +2407,7 @@ void drawSideBar(uint16_t cmd, int x, int y)
     case CMD_SCROLL:     drawScrollDir(x, y);  break;
     case CMD_UTCOFFSET:  drawUTCOffset(x, y);  break;
     case CMD_DATETIME:   drawDateTime(x, y);   break;
+    case CMD_ALARMTIME:  drawAlarmTime(x, y);  break;
     case CMD_SQUELCH:    drawSquelch(x, y);    break;
     default:             drawInfo(x, y);       break;
   }

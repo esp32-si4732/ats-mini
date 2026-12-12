@@ -17,6 +17,8 @@ uint8_t patchesModes(uint8_t slot);
 // Apply and save a selection on the main task.
 bool patchesSelect(uint8_t slot);
 bool loadDSPPatch(uint8_t bandwidth, bool draw = true);
+// Forget the loaded patch after the receiver has been powered down.
+void patchesForget();
 bool patchesDelete(uint8_t slot, const char *&error);
 bool patchesRequestSelection(uint8_t slot, const char *&error);
 

@@ -56,4 +56,7 @@ void drawLayoutSmeter();
 void drawAbout();
 void drawAboutHelp(uint8_t arrow);
 
+// Clock shown on the dimmed display by the Alarmclock and Clock sleep modes
+void drawSleepClock(const char *time, bool alarm);
+
 #endif /* DRAW_H */

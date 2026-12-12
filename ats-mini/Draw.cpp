@@ -470,3 +470,43 @@ void drawScreen()
 
   spr.pushSprite(0, 0);
 }
+
+//
+// Draw a small alarm bell icon, roughly 13x14 pixels
+//
+static void drawAlarmIcon(int x, int y, uint16_t color)
+{
+  spr.fillCircle(x + 6, y + 5, 4, color);
+  spr.fillRect(x + 2, y + 5, 9, 5, color);
+  spr.fillTriangle(x, y + 11, x + 12, y + 11, x + 6, y + 6, color);
+  spr.drawLine(x, y + 11, x + 12, y + 11, color);
+  spr.fillCircle(x + 6, y + 13, 1, color);
+  spr.drawPixel(x + 6, y, color);
+}
+
+//
+// Draw the sleep clock screen (HH:MM, optional alarm symbol and alarm time)
+//
+void drawSleepClock(const char *time, bool alarm)
+{
+  spr.fillSprite(TFT_BLACK);
+  spr.setTextColor(TH.text, TFT_BLACK);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextSize(2);
+  spr.drawString(time ? time : "--:--", DISPLAY_WIDTH / 2, DISPLAY_HEIGHT / 2 - 8, FONT_DIGITS);
+  spr.setTextSize(1);
+
+  if(alarm)
+  {
+    char text[8];
+    sprintf(text, "%02u:%02u", alarmTime / 60, alarmTime % 60);
+    int width = spr.textWidth(text, FONT_SMALL);
+    int x = (DISPLAY_WIDTH - width - 18) / 2;
+    int y = DISPLAY_HEIGHT - 22;
+    drawAlarmIcon(x, y - 7, TH.text);
+    spr.setTextDatum(ML_DATUM);
+    spr.drawString(text, x + 18, y, FONT_SMALL);
+  }
+
+  spr.pushSprite(0, 0);
+}

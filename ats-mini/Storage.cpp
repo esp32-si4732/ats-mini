@@ -225,7 +225,11 @@ void prefsSave(uint32_t items)
     prefs.putUShort("OffTimer", offTimerMinutes);
     prefs.putUChar("Theme",       themeIdx);       // Color theme
     prefs.putUChar("RDSMode",     rdsModeIdx);     // RDS mode
-    prefs.putUChar("SleepMode",   sleepModeIdx);   // Sleep mode
+    // Alarm modes were added in front of the old sleep modes; keep the old
+    // key compatible with earlier firmware (unknown modes fall back to Locked).
+    prefs.putUChar("SleepMode2",  sleepModeIdx);   // Sleep mode
+    prefs.putUChar("SleepMode",   sleepModeIdx >= SLEEP_LOCKED ? sleepModeIdx - SLEEP_LOCKED : 0);
+    prefs.putUShort("AlarmTime",  alarmTime);      // Alarm time, minutes since local midnight
     prefs.putUChar("ZoomMenu",    zoomMenu);       // TRUE: Zoom menu
     prefs.putBool("ScrollDir", scrollDirection<0); // TRUE: Reverse scroll
     prefs.putBool("DialVolume", dialVolume);
@@ -318,7 +322,13 @@ bool prefsLoad(uint32_t items)
     offTimerMinutes = prefs.getUShort("OffTimer", 0);
     themeIdx       = prefs.getUChar("Theme", themeIdx);         // Color theme
     rdsModeIdx     = prefs.getUChar("RDSMode", rdsModeIdx);     // RDS mode
-    sleepModeIdx   = prefs.getUChar("SleepMode", sleepModeIdx); // Sleep mode
+    if(prefs.isKey("SleepMode2"))
+      sleepModeIdx = prefs.getUChar("SleepMode2", sleepModeIdx); // Sleep mode
+    else if(prefs.isKey("SleepMode"))
+      sleepModeIdx = prefs.getUChar("SleepMode", 0) + SLEEP_LOCKED; // Sleep mode, older firmware
+    if(sleepModeIdx >= getTotalSleepModes()) sleepModeIdx = SLEEP_LOCKED;
+    alarmTime      = prefs.getUShort("AlarmTime", alarmTime);   // Alarm time
+    if(alarmTime >= 24 * 60) alarmTime = ALARM_DEFAULT_TIME;
     zoomMenu       = prefs.getUChar("ZoomMenu", zoomMenu);      // TRUE: Zoom menu
     scrollDirection = prefs.getBool("ScrollDir", scrollDirection<0)? -1:1; // TRUE: Reverse scroll
     dialVolume = prefs.getBool("DialVolume", false);
