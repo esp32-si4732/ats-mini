@@ -489,25 +489,31 @@ static void drawAlarmIcon(int x, int y, uint16_t color)
 //
 void drawSleepClock(const char *time, bool alarm)
 {
+  if(!time) time = "--:--";
+
   spr.fillSprite(TFT_BLACK);
   spr.setTextColor(TH.text, TFT_BLACK);
-  spr.setTextDatum(MC_DATUM);
+  spr.setTextDatum(ML_DATUM);
+
+  // Lay out the full HH:MM so that ":" stays in place, then skip a leading zero
   spr.setTextSize(2);
-  // Hide the leading zero of the hours
-  if(time && time[0] == '0') time++;
-  spr.drawString(time ? time : "--:--", DISPLAY_WIDTH / 2, DISPLAY_HEIGHT / 2 - 8, FONT_DIGITS);
+  int x = (DISPLAY_WIDTH - spr.textWidth(time, FONT_DIGITS)) / 2;
+  if(time[0] == '0') x += spr.textWidth("0", FONT_DIGITS), time++;
+  spr.drawString(time, x, DISPLAY_HEIGHT / 2 - 8, FONT_DIGITS);
   spr.setTextSize(1);
 
   if(alarm)
   {
     char text[8];
-    sprintf(text, "%u:%02u", alarmTime / 60, alarmTime % 60);
+    sprintf(text, "%02u:%02u", alarmTime / 60, alarmTime % 60);
     int width = spr.textWidth(text, FONT_SMALL);
-    int x = (DISPLAY_WIDTH - width - 18) / 2;
+    int iconX = (DISPLAY_WIDTH - width - 18) / 2;
     int y = DISPLAY_HEIGHT - 22;
-    drawAlarmIcon(x, y - 7, TH.text);
-    spr.setTextDatum(ML_DATUM);
-    spr.drawString(text, x + 18, y, FONT_SMALL);
+    drawAlarmIcon(iconX, y - 7, TH.text);
+    const char *shown = text;
+    int textX = iconX + 18;
+    if(text[0] == '0') textX += spr.textWidth("0", FONT_SMALL), shown++;
+    spr.drawString(shown, textX, y, FONT_SMALL);
   }
 
   spr.pushSprite(0, 0);
