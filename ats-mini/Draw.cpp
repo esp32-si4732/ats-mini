@@ -493,13 +493,15 @@ void drawSleepClock(const char *time, bool alarm)
   spr.setTextColor(TH.text, TFT_BLACK);
   spr.setTextDatum(MC_DATUM);
   spr.setTextSize(2);
+  // Hide the leading zero of the hours
+  if(time && time[0] == '0') time++;
   spr.drawString(time ? time : "--:--", DISPLAY_WIDTH / 2, DISPLAY_HEIGHT / 2 - 8, FONT_DIGITS);
   spr.setTextSize(1);
 
   if(alarm)
   {
     char text[8];
-    sprintf(text, "%02u:%02u", alarmTime / 60, alarmTime % 60);
+    sprintf(text, "%u:%02u", alarmTime / 60, alarmTime % 60);
     int width = spr.textWidth(text, FONT_SMALL);
     int x = (DISPLAY_WIDTH - width - 18) / 2;
     int y = DISPLAY_HEIGHT - 22;
