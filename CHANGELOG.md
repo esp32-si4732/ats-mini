@@ -4,6 +4,13 @@ The user manual is available at <https://esp32-si4732.github.io/ats-mini/manual.
 
 <!-- towncrier release notes start -->
 
+## 2.51 (2026-12-19)
+
+
+### Fixed
+
+- The receiver retries interrupted Wi-Fi connections during setup and gives networks more time to assign an IP address.
+
 ## 2.50 (2026-12-05)
 
 
