@@ -1319,11 +1319,7 @@ void doMode(int16_t enc)
   if(currentMode==FM) return;
 
   // Change AM/LSB/USB modes, do not allow FM mode
-  uint8_t mode = currentMode;
-  do
-    mode = wrap_range(mode, enc, 0, LAST_ITEM(bandModeDesc));
-  while(mode==FM);
-  setMode(mode);
+  setMode(wrap_range(currentMode, enc, LSB, AM));
 }
 
 void doSquelch(int16_t enc)
@@ -1694,11 +1690,15 @@ static void drawMode(int x, int y)
 {
   drawCommon(menu[MENU_MODE], x, y, true);
 
-  int count = ITEM_COUNT(bandModeDesc);
-  for(int i=-2 ; i<3 ; i++)
+  if(currentMode == FM)
   {
-    if(currentMode == FM && i != 0) continue;
-    drawOptionRow(bandModeDesc[abs((currentMode+count+i)%count)], x, y, i);
+    drawOptionRow(bandModeDesc[FM], x, y, 0);
+    return;
+  }
+
+  for(int i = LSB; i <= AM; i++)
+  {
+    drawOptionRow(bandModeDesc[i], x, y, i - currentMode);
   }
 }
 
