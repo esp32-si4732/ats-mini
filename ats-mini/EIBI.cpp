@@ -83,10 +83,10 @@ static bool entryIsNow(const StationSchedule *entry, int now)
   int end   = entry->end_h * 60 + entry->end_m;
 
   // Check for inclusive schedule
-  if(start <= end && now >= start && now <= end) return(true);
+  if(start <= end && now >= start && now < end) return(true);
 
   // Check for exclusive schedule
-  if(start > end && (now >= start || now <= end)) return(true);
+  if(start > end && (now >= start || now < end)) return(true);
 
   // Nope
   return(false);
