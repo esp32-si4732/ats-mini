@@ -233,6 +233,11 @@ bool patchesTick()
   return true;
 }
 
+void patchesForget()
+{
+  loadedSlot = loadedMode = 255;
+}
+
 // Only inactive slots can change; selection is blocked during file operations.
 bool loadDSPPatch(uint8_t bandwidth, bool draw)
 {

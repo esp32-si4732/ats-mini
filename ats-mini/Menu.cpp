@@ -10,6 +10,7 @@
 #include "Memories.h"
 #include "Patches.h"
 #include "Storage.h"
+#include "TimeScreens.h"
 
 #include <time.h>
 #include <WiFi.h>
@@ -148,29 +149,30 @@ static const char *menu[] =
 
 #define MENU_BRIGHTNESS   0
 #define MENU_DATETIME     1
-#define MENU_UTCOFFSET    2
-#define MENU_SLEEP        3
-#define MENU_SLEEPMODE    4
-#define MENU_OFFTIMER     5
-#define MENU_THEME        6
-#define MENU_UI           7
-#define MENU_ZOOM         8
-#define MENU_SCROLL       9
-#define MENU_ENC_ACCEL    10
-#define MENU_RDS          11
-#define MENU_FM_STEREO    12
-#define MENU_FM_REGION    13
-#define MENU_ANTCAP       14
-#define MENU_AMP_CLASS    15
-#define MENU_CALIBRATION  16
-#define MENU_DSP_PATCHES  17
-#define MENU_LOADEIBI     18
-#define MENU_UPDATEFW     19
-#define MENU_USBMODE      20
-#define MENU_TCPMODE      21
-#define MENU_BLEMODE      22
-#define MENU_WIFIMODE     23
-#define MENU_ABOUT        24
+#define MENU_TIMESIGNALS  2
+#define MENU_UTCOFFSET    3
+#define MENU_SLEEP        4
+#define MENU_SLEEPMODE    5
+#define MENU_OFFTIMER     6
+#define MENU_THEME        7
+#define MENU_UI           8
+#define MENU_ZOOM         9
+#define MENU_SCROLL       10
+#define MENU_ENC_ACCEL    11
+#define MENU_RDS          12
+#define MENU_FM_STEREO    13
+#define MENU_FM_REGION    14
+#define MENU_ANTCAP       15
+#define MENU_AMP_CLASS    16
+#define MENU_CALIBRATION  17
+#define MENU_DSP_PATCHES  18
+#define MENU_LOADEIBI     19
+#define MENU_UPDATEFW     20
+#define MENU_USBMODE      21
+#define MENU_TCPMODE      22
+#define MENU_BLEMODE      23
+#define MENU_WIFIMODE     24
+#define MENU_ABOUT        25
 
 
 static uint8_t updateFwIdx = 0;
@@ -182,6 +184,7 @@ static const char *settings[] =
 {
   "Brightness",
   "Date/Time",
+  "Time Signals",
   "UTC Offset",
   "Sleep Timer",
   "Sleep Mode",
@@ -1448,6 +1451,7 @@ static void clickSettings(int cmd, bool shortPress)
       dateTimeInit();
       currentCmd = CMD_DATETIME;
       break;
+    case MENU_TIMESIGNALS: timeScreensOpen();          break;
     case MENU_ZOOM:       currentCmd = CMD_ZOOM;       break;
     case MENU_ENC_ACCEL:  currentCmd = CMD_ENC_ACCEL;  break;
     case MENU_SCROLL:     currentCmd = CMD_SCROLL;     break;
@@ -1525,6 +1529,8 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SCROLL:     doScrollDir(enc);break;
     case CMD_UTCOFFSET:  doUTCOffset(scrollDirection * enc);break;
     case CMD_DATETIME:   doDateTime(enc);break;
+    // Clockwise is east on the map in both scroll directions
+    case CMD_TIMESIGNALS: timeScreensTurn(enc);break;
     case CMD_SQUELCH:    doSquelch(enca);break;
     case CMD_UPDATEFW:   updateFwIdx = wrap_range(updateFwIdx, scrollDirection * enc, 0, LAST_ITEM(updateFwActions));break;
     case CMD_ABOUT:      doAbout(enc);break;
@@ -1561,6 +1567,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
     case CMD_DATETIME: clickDateTime(shortPress);break;
+    case CMD_TIMESIGNALS: timeScreensClick();break;
     default:           return(false);
   }
 

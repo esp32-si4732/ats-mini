@@ -57,10 +57,20 @@ build/TestParserFmDx: tests/TestParserFmDx.cpp ParserFmDx.cpp ParserFmDx.h Parse
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestParserFmDx.cpp ParserFmDx.cpp Parser.cpp $(LDFLAGS) -o $@
 
-test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx
+build/TestTimeDecoder: tests/TestTimeDecoder.cpp TimeDecoder.cpp TimeDecoder.h TimeDecoderCodes.cpp TimeDecoderCodes.h TimeDecoderMinutes.cpp TimeDecoderMinutes.h TimeSignals.h
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -O2 -Wall -Wextra -UNDEBUG tests/TestTimeDecoder.cpp TimeDecoder.cpp TimeDecoderCodes.cpp TimeDecoderMinutes.cpp $(LDFLAGS) -o $@
+
+build/TestTimeDecoderPower: tests/TestTimeDecoderPower.cpp TimeDecoderPower.cpp TimeDecoderPower.h TimeDecoderFrames.cpp TimeDecoderFrames.h TimeDecoderCodes.cpp TimeDecoderCodes.h TimeDecoder.h TimeDecoderMinutes.h TimeSignals.h
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -O2 -Wall -Wextra -UNDEBUG tests/TestTimeDecoderPower.cpp TimeDecoderPower.cpp TimeDecoderFrames.cpp TimeDecoderCodes.cpp $(LDFLAGS) -o $@
+
+test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx build/TestTimeDecoder build/TestTimeDecoderPower
 	./build/TestParser
 	./build/TestParserAdhoc
 	./build/TestParserKenwood
 	./build/TestParserFmDx
+	./build/TestTimeDecoder
+	./build/TestTimeDecoderPower
 
 .PHONY: all help build upload clean test

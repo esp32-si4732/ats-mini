@@ -9,6 +9,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "TimeScreens.h"
 
 #include <sys/time.h>
 #include <time.h>
@@ -48,6 +49,7 @@ static void holdOutput(int pin, int level)
 
 void receiverShutdown()
 {
+  timeScreensClose();
   muteOn(MUTE_FORCE, true, true);
   netStop();
   bleStop();
@@ -83,6 +85,7 @@ void offTimerTick()
 
 // Time
 static bool clockHasBeenSet = false;
+static bool clockStationSet = false;
 
 // Status is owned by the main task, including updates from network operations.
 char statusLines[2][96];
@@ -242,6 +245,9 @@ bool sleepOn(int x)
 {
   if((x==1) && !sleep_on)
   {
+    // Nothing would read the receiver chip during CPU sleep.
+    if(sleepModeIdx == SLEEP_LIGHT) timeScreensClose();
+
     sleep_on = true;
     ledcWrite(PIN_LCD_BL, 0);
     spr.fillSprite(TFT_BLACK);
@@ -399,7 +405,13 @@ bool clockUTCDateTimeToEpoch(int year, int month, int day, int hour, int minute,
 void clockTimeSynchronized()
 {
   clockHasBeenSet = true;
+  clockStationSet = false;
   identifyFrequency(currentFrequency);
+}
+
+bool clockFromStation()
+{
+  return(clockHasBeenSet && clockStationSet);
 }
 
 void clockReset()
@@ -419,14 +431,15 @@ bool clockUpdate()
   return(true);
 }
 
-bool clockSetEpoch(uint32_t epoch)
+bool clockSetEpoch(uint32_t epoch, uint32_t microseconds, bool fromStation)
 {
   time_t now = epoch;
   bool changed = !clockHasBeenSet || time(NULL) / 60 != now / 60;
-  struct timeval tv = { now, 0 };
+  struct timeval tv = { now, (suseconds_t)microseconds };
 
   if(settimeofday(&tv, NULL)) return(false);
   clockHasBeenSet = true;
+  clockStationSet = fromStation;
 
   if(changed)
     identifyFrequency(currentFrequency);

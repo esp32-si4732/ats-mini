@@ -18,6 +18,7 @@
 #include "BleMode.h"
 #include "TcpMode.h"
 #include "Splash.h"
+#include "TimeScreens.h"
 #include "Web.h"
 #include <stdlib.h>
 #include <time.h>
@@ -791,7 +792,8 @@ void loop()
 {
   webScreenshotTick();
   offTimerTick();
-  bool needRedraw = false;
+  // Before any input, which must reach the radio only when Time Signals has ended
+  bool needRedraw = timeScreensTick();
   uint32_t encCounts = consumeEncoderCounts();
   int16_t encCount = (int16_t)(encCounts & 0xFFFF);
   int16_t encCountAccel = (int16_t)(encCounts >> 16);
@@ -828,7 +830,8 @@ void loop()
   // Disable commands control
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY &&
+       currentCmd != CMD_TIMESIGNALS)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;
@@ -837,22 +840,25 @@ void loop()
     elapsedCommand = currentTime;
   }
 
+  // The receiver chip and the display are in use, keep the radio functions off them
+  const bool timeSignals = currentCmd == CMD_TIMESIGNALS;
+
   // Display sleep timeout
-  if(currentSleep && !sleepOn() && ((currentTime - elapsedSleep) > currentSleep * 1000))
+  if(currentSleep && !sleepOn() && !timeSignals && ((currentTime - elapsedSleep) > currentSleep * 1000))
   {
     sleepOn(true);
     // CPU sleep can take long time, renew the timestamps
     elapsedSleep = elapsedCommand = currentTime = millis();
   }
 
-  if((currentTime - elapsedRSSI) > MIN_ELAPSED_RSSI_TIME)
+  if(!timeSignals && (currentTime - elapsedRSSI) > MIN_ELAPSED_RSSI_TIME)
   {
     needRedraw |= processRssiSnr();
     elapsedRSSI = currentTime;
   }
 
   // Periodically check received RDS information
-  if((currentTime - lastRDSCheck) > RDS_CHECK_TIME)
+  if(!timeSignals && (currentTime - lastRDSCheck) > RDS_CHECK_TIME)
   {
     needRedraw |= (currentMode == FM) && checkRds();
     lastRDSCheck = currentTime;

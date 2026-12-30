@@ -5,6 +5,8 @@
 #include "ParserAdhoc.h"
 #include "ParserKenwood.h"
 #include "ParserFmDx.h"
+#include "TimeScreens.h"
+#include <string.h>
 
 static constexpr uint32_t REMOTE_INPUT_TIMEOUT_MS = 30000;
 
@@ -20,10 +22,24 @@ static void remoteTickSession(Stream& stream, RemoteState& state, RemoteProtocol
     else if(protocol == RemoteProtocol::Adhoc) remoteAdhocTimeout(stream, state.input);
     discardFrame(state.input);
   }
-  if(state.input.length || state.input.discarding) return;
+  if(state.input.length || state.input.discarding || timeScreensOpened()) return;
   if(protocol == RemoteProtocol::Kenwood) remoteKenwoodTick(stream, state.kenwood);
   else if(protocol == RemoteProtocol::FmDx) remoteFmDxTick(stream, state.fmdx);
   else remoteAdhocTick(stream, state.adhoc);
+}
+
+// While Time Signals has the receiver chip, only the ad hoc commands for the
+// encoder and for screenshots are carried out. FM-DX has no error reply.
+static bool remoteRefuse(Stream& stream, RemoteProtocol protocol, ByteSpan frame)
+{
+  if(!timeScreensOpened()) return false;
+  if(protocol == RemoteProtocol::Adhoc)
+  {
+    if(memchr("RreECc", frame.data[0], 6)) return false;
+    remoteAdhocBusy(stream);
+  }
+  else if(protocol == RemoteProtocol::Kenwood) remoteKenwoodError(stream);
+  return true;
 }
 
 // Normal polling and seek cancellation share framing, timestamps and resets.
@@ -70,6 +86,7 @@ static bool remotePoll(Stream* output, RemoteState& state, RemoteReadInput readI
     {
       case FrameEvent::None: continue;
       case FrameEvent::Ready:
+        if(remoteRefuse(*output, protocol, frame)) return false;
         if(protocol == RemoteProtocol::Kenwood) return remoteKenwoodFrame(*output, state.kenwood, frame);
         if(protocol == RemoteProtocol::FmDx) return remoteFmDxFrame(*output, state.fmdx, frame);
         return remoteAdhocFrame(*output, state.adhoc, frame);

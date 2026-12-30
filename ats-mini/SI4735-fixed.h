@@ -396,7 +396,36 @@ class SI4735_fixed: public SI4735
       return true;
     }
 
+    // Send a command and read `length` bytes, status first. The chip must have
+    // ended the command before. False when it is not ready within
+    // RAW_CTS_TIMEOUT_US or the bus fails.
+    bool rawExchange(const uint8_t *command, size_t size, uint8_t *response, size_t length)
+    {
+      Wire.beginTransmission(deviceAddress);
+      size_t queued = Wire.write(command, size);
+      if(Wire.endTransmission() || queued != size) return false;
+      uint32_t started = micros();
+      do
+      {
+        if(Wire.requestFrom(deviceAddress, length) != length) continue;
+        for(size_t i = 0; i < length; i++) response[i] = Wire.read();
+        if(response[0] & 0x80) return true;
+      } while(micros() - started < RAW_CTS_TIMEOUT_US);
+      return false;
+    }
+
+    // Reset and power up the chip as at boot, and forget its mode, so that the
+    // next band selection sets it up again.
+    void restart(uint8_t resetPin, uint8_t function)
+    {
+      setup(resetPin, function);
+      lastMode = 0xFF;
+      currentSsbStatus = 0;
+    }
+
   private:
+    static constexpr uint32_t RAW_CTS_TIMEOUT_US = 300000;
+
     bool transferPatch(const uint8_t *content, size_t size)
     {
       const uint32_t cpuMHz = getCpuFrequencyMhz();
