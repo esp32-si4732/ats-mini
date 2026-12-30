@@ -9,6 +9,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "TimeScreens.h"
 
 #include <sys/time.h>
 #include <time.h>
@@ -48,6 +49,7 @@ static void holdOutput(int pin, int level)
 
 void receiverShutdown()
 {
+  timeScreensClose();
   muteOn(MUTE_FORCE, true, true);
   netStop();
   bleStop();
@@ -243,6 +245,9 @@ bool sleepOn(int x)
 {
   if((x==1) && !sleep_on)
   {
+    // Nothing would read the receiver chip during CPU sleep.
+    if(sleepModeIdx == SLEEP_LIGHT) timeScreensClose();
+
     sleep_on = true;
     ledcWrite(PIN_LCD_BL, 0);
     spr.fillSprite(TFT_BLACK);

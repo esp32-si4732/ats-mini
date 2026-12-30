@@ -18,6 +18,7 @@
 #include "BleMode.h"
 #include "TcpMode.h"
 #include "Splash.h"
+#include "TimeScreens.h"
 #include "Web.h"
 #include <stdlib.h>
 #include <time.h>
@@ -479,6 +480,8 @@ void useBand(Band *band)
 //
 bool updateFrequency(int64_t newFreq, bool wrap)
 {
+  timeScreensClose();
+
   Band *band = getCurrentBand();
   if(newFreq < band->minimumFreq)
   {
@@ -538,6 +541,7 @@ void showFrequencySeek(uint16_t freq)
 bool seekStation(bool up)
 {
   if(currentMode != FM && currentMode != AM) return false;
+  timeScreensClose();
   muteOn(MUTE_TEMP, true);
   clearStationInfo();
   rssi = snr = 0;
@@ -828,7 +832,8 @@ void loop()
   // Disable commands control
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY &&
+       currentCmd != CMD_TIMESIGNALS)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;
@@ -837,22 +842,26 @@ void loop()
     elapsedCommand = currentTime;
   }
 
+  // The receiver chip and the display are in use, keep the radio functions off them
+  needRedraw |= timeScreensTick();
+  const bool timeSignals = currentCmd == CMD_TIMESIGNALS;
+
   // Display sleep timeout
-  if(currentSleep && !sleepOn() && ((currentTime - elapsedSleep) > currentSleep * 1000))
+  if(currentSleep && !sleepOn() && !timeSignals && ((currentTime - elapsedSleep) > currentSleep * 1000))
   {
     sleepOn(true);
     // CPU sleep can take long time, renew the timestamps
     elapsedSleep = elapsedCommand = currentTime = millis();
   }
 
-  if((currentTime - elapsedRSSI) > MIN_ELAPSED_RSSI_TIME)
+  if(!timeSignals && (currentTime - elapsedRSSI) > MIN_ELAPSED_RSSI_TIME)
   {
     needRedraw |= processRssiSnr();
     elapsedRSSI = currentTime;
   }
 
   // Periodically check received RDS information
-  if((currentTime - lastRDSCheck) > RDS_CHECK_TIME)
+  if(!timeSignals && (currentTime - lastRDSCheck) > RDS_CHECK_TIME)
   {
     needRedraw |= (currentMode == FM) && checkRds();
     lastRDSCheck = currentTime;

@@ -5,6 +5,7 @@
 #include "Menu.h"
 #include "BleMode.h"
 #include "Draw.h"
+#include "TimeScreens.h"
 
 //
 // Draw preferences write indicator
@@ -455,6 +456,13 @@ void drawScreen()
   if(currentCmd==CMD_ABOUT)
   {
     drawAbout();
+    return;
+  }
+
+  if(currentCmd==CMD_TIMESIGNALS)
+  {
+    drawTimeScreens();
+    spr.pushSprite(0, 0);
     return;
   }
 
