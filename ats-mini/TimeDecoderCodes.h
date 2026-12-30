@@ -40,6 +40,8 @@ int32_t timeDays(int year, int month, int day);
 
 // Ends what a report says besides the time when its hour or day is over at the
 // Unix time `utc`: a holiday and a clock change, which gives the new local time.
-void timeItemsEnd(TimeReport &report, int64_t utc);
+// An outage ends when it must be over, or when it must have begun and the
+// station is heard.
+void timeItemsEnd(TimeStationId station, TimeReport &report, int64_t utc);
 
 #endif

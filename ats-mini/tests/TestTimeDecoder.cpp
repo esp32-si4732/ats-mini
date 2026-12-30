@@ -627,16 +627,16 @@ static void testItemsEnd()
   r.localMinutes = 60;
   r.holidayNext = true;
   r.itemsUtc = epoch({2027, 12, 31, 22, 30});
-  timeItemsEnd(r, epoch({2027, 12, 31, 22, 59}) + 59);
+  timeItemsEnd(TIME_ALS162, r, epoch({2027, 12, 31, 22, 59}) + 59);
   assert(!r.holiday && r.holidayNext);
   TimeReport later = r;
-  timeItemsEnd(r, epoch({2027, 12, 31, 23, 0}));
+  timeItemsEnd(TIME_ALS162, r, epoch({2027, 12, 31, 23, 0}));
   assert(r.holiday && !r.holidayNext);
-  timeItemsEnd(r, epoch({2028, 1, 1, 22, 59}));
+  timeItemsEnd(TIME_ALS162, r, epoch({2028, 1, 1, 22, 59}));
   assert(r.holiday);
-  timeItemsEnd(r, epoch({2028, 1, 1, 23, 0}));
+  timeItemsEnd(TIME_ALS162, r, epoch({2028, 1, 1, 23, 0}));
   assert(!r.holiday);
-  timeItemsEnd(later, epoch({2028, 1, 1, 23, 0}));
+  timeItemsEnd(TIME_ALS162, later, epoch({2028, 1, 1, 23, 0}));
   assert(!later.holiday && !later.holidayNext);
 
   // The clocks change at the hour's end, and with them the local time.
@@ -646,12 +646,60 @@ static void testItemsEnd()
     r.localMinutes = 60;
     r.change = change;
     r.itemsUtc = epoch({2027, 3, 28, 0, 0});
-    timeItemsEnd(r, epoch({2027, 3, 28, 0, 59}) + 59);
+    timeItemsEnd(TIME_DCF77, r, epoch({2027, 3, 28, 0, 59}) + 59);
     assert(r.change == change && r.localMinutes == 60);
     for(int minute : {0, 1})
     {
-      timeItemsEnd(r, epoch({2027, 3, 28, 1, minute}));
+      timeItemsEnd(TIME_DCF77, r, epoch({2027, 3, 28, 1, minute}));
       assert(!r.change && r.localMinutes == 60 + 60 * change);
+    }
+    // WWVB has it for the day.
+    r = TimeReport();
+    r.change = change;
+    r.summer = change < 0;
+    r.itemsUtc = epoch({2027, 3, 14, 0, 5});
+    timeItemsEnd(TIME_WWVB, r, epoch({2027, 3, 14, 23, 59}));
+    assert(r.change == change && r.summer == (change < 0));
+    timeItemsEnd(TIME_WWVB, r, epoch({2027, 3, 15, 0, 0}));
+    assert(!r.change && r.summer == (change > 0) && !r.localMinutes);
+  }
+
+  // An outage has begun by the end of the announced day in Japan or hour. It is
+  // kept for the longest time after that, or until the station is heard.
+  static const struct { int start; Date last, begun; } outages[] =
+  {
+    {1, {2027, 5, 12, 14, 59}, {2027, 5, 12, 15, 0}}, {2, {2027, 5, 11, 14, 59}, {2027, 5, 11, 15, 0}}, {3, {2027, 5, 7, 14, 59}, {2027, 5, 7, 15, 0}},
+    {4, {2027, 5, 6, 5, 59}, {2027, 5, 6, 6, 0}}, {5, {2027, 5, 5, 17, 59}, {2027, 5, 5, 18, 0}}, {6, {2027, 5, 5, 7, 59}, {2027, 5, 5, 8, 0}}
+  };
+  for(const auto &o : outages)
+  {
+    // Not known, under 2 days, 2 to 6 days, 7 days or longer
+    static const int longest[] = {0, 2, 6, 0};
+    for(int length = 0; length < 4; length++)
+    {
+      TimeReport sent = TimeReport();
+      sent.localMinutes = 540;
+      sent.outageStart = o.start;
+      sent.outageDays = length;
+      sent.outageDaytime = true;
+      sent.itemsUtc = epoch({2027, 5, 5, 5, 45});
+      const int64_t end = epoch(o.begun) + (longest[length] ? longest[length] : 60) * 86400LL;
+      r = sent;
+      for(int64_t utc : {epoch(o.last), epoch(o.begun), end - 1})
+      {
+        timeItemsEnd(TIME_JJY40, r, utc);
+        assert(r.outageStart == o.start && r.outageDays == length && r.outageDaytime);
+      }
+      timeItemsEnd(TIME_JJY40, r, end);
+      assert(!r.outageStart == (longest[length] != 0));
+      if(longest[length]) assert(!r.outageDays && !r.outageDaytime);
+
+      r = sent;
+      r.heard = true;
+      timeItemsEnd(TIME_JJY40, r, epoch(o.last));
+      assert(r.outageStart == o.start && r.outageDays == length && r.outageDaytime);
+      timeItemsEnd(TIME_JJY40, r, epoch(o.begun));
+      assert(!r.outageStart && !r.outageDays && !r.outageDaytime);
     }
   }
 }

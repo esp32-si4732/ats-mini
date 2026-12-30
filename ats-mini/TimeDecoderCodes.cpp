@@ -244,10 +244,24 @@ bool timeMinuteRbu(const TimeBits &bits, TimeMinute &out)
   return true;
 }
 
-void timeItemsEnd(TimeReport &r, int64_t utc)
+void timeItemsEnd(TimeStationId station, TimeReport &r, int64_t utc)
 {
   static constexpr int HOUR = 3600, DAY = 86400;
+  static constexpr int JAPAN = 9 * HOUR;
   if(!r.itemsUtc || utc <= r.itemsUtc) return;
+  // JJY gives the outage's start as one of the next days or hours. The outage
+  // may last the longest time after the last of them. 0: that has no end.
+  static const struct { uint8_t days, hours; } starts[] = {{7, 0}, {6, 0}, {2, 0}, {0, 24}, {0, 12}, {0, 2}};
+  static const uint8_t longest[] = {0, 2, 6, 0};
+  if(r.outageStart)
+  {
+    const auto &most = starts[r.outageStart - 1];
+    const int64_t begun = most.days ? ((r.itemsUtc + JAPAN) / DAY + most.days + 1) * DAY - JAPAN : (r.itemsUtc / HOUR + most.hours + 1) * HOUR;
+    const int days = longest[r.outageDays];
+    if(utc < begun || (!r.heard && (!days || utc < begun + days * DAY))) return;
+    r.outageStart = r.outageDays = 0;
+    r.outageDaytime = false;
+  }
   // The holidays are days of the local time that was sent.
   const int64_t days = (utc + r.localMinutes * 60) / DAY - (r.itemsUtc + r.localMinutes * 60) / DAY;
   if(days)
@@ -255,9 +269,12 @@ void timeItemsEnd(TimeReport &r, int64_t utc)
     r.holiday = days == 1 && r.holidayNext;
     r.holidayNext = false;
   }
-  if(r.change && utc / HOUR != r.itemsUtc / HOUR)
+  // WWVB announces a change for the day, the others for the hour.
+  const int announced = station == TIME_WWVB ? DAY : HOUR;
+  if(r.change && utc / announced != r.itemsUtc / announced)
   {
-    r.localMinutes += 60 * r.change;
+    if(station == TIME_WWVB) r.summer = r.change > 0;
+    else r.localMinutes += 60 * r.change;
     r.change = 0;
   }
   r.itemsUtc = utc;

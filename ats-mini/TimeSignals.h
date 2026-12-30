@@ -3,7 +3,8 @@
 
 #include <cstdint>
 
-enum TimeStationId : uint8_t { TIME_MSF, TIME_ALS162, TIME_DCF77, TIME_RBU, TIME_STATIONS };
+enum TimeStationId : uint8_t { TIME_MSF, TIME_ALS162, TIME_DCF77, TIME_RBU, TIME_WWVB, TIME_JJY40,
+                               TIME_JJY60, TIME_BPC, TIME_STATIONS };
 
 struct TimeReport
 {
@@ -22,8 +23,13 @@ struct TimeReport
   bool fault;                 // DCF77's transmitter bit
   bool ut1Valid;              // MSF, RBU
   int8_t ut1Hundredths;       // UT1 less UTC in 0.01 s
+  int8_t outageStart;     // JJY: 0 none, 1 within 7 days, 2 within 3 to 6 days, 3 within 2 days,
+                          // 4 within 24 h, 5 within 12 h, 6 within 2 h
+  int8_t outageDays;      // JJY: 0 not known, 1 under 2 days, 2 for 2 to 6 days, 3 for 7 days or longer
+  bool outageDaytime;     // JJY: in daytime only
+  bool summer;            // WWVB: US summer time
   int64_t itemsUtc;       // Unix time at which localMinutes, change and the items were last right,
-                          // 0 before they were received.
+                          // 0 before they were received. JJY: the outage.
 };
 
 // A time runs on from its last mark for so many seconds: the radio's crystal could then be off by
