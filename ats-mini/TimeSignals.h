@@ -36,4 +36,16 @@ struct TimeReport
 // more than the time is worth.
 constexpr int64_t TIME_AGE_MOST = 3600;
 
+// The stations come in two plans, one for Europe and one for America and Asia,
+// that are received in turn until one gives a time.
+extern uint8_t timePlanIdx;      // the plan that last gave one, a setting
+
+const char *timeSignalsStart();  // mutes, loads the kernel; nullptr, or what went wrong in words that
+                                 // fit one line of the display
+void timeSignalsTick();          // from loop(): reads the chip and runs the decoders
+void timeSignalsStop();          // the radio's mode and patch are back when it returns; safe after a
+                                 // failed start
+const TimeReport &timeSignalsReport(TimeStationId station);
+bool timeSignalsSetClock(TimeStationId station);  // false when the station's time is not valid
+
 #endif

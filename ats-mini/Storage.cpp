@@ -4,6 +4,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Memories.h"
+#include "TimeSignals.h"
 #include <LittleFS.h>
 #include "nvs_flash.h"
 
@@ -248,6 +249,7 @@ void prefsSave(uint32_t items)
     prefs.putUChar("BLEMode",     bleModeIdx);     // Bluetooth mode
     prefs.putUChar("USBMode",     usbModeIdx);     // USB mode
     prefs.putUChar("TCPMode",     tcpModeIdx);     // TCP mode
+    prefs.putUChar("TimePlan",    timePlanIdx);    // Time Signals stations received last
 
     // Done with global settings
     prefs.end();
@@ -347,6 +349,7 @@ bool prefsLoad(uint32_t items)
     bleModeIdx     = prefs.getUChar("BLEMode", bleModeIdx);     // Bluetooth mode
     usbModeIdx     = prefs.getUChar("USBMode", usbModeIdx);     // USB mode
     tcpModeIdx     = prefs.getUChar("TCPMode", TCP_OFF);        // TCP mode
+    timePlanIdx    = prefs.getUChar("TimePlan", timePlanIdx);   // Time Signals stations received last
 
     // Done with global settings
     prefs.end();
