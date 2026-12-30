@@ -57,7 +57,9 @@ bool clockAvailable();
 bool clockGetHM(uint8_t *hours, uint8_t *minutes);
 bool clockGetDate(uint16_t *year, uint8_t *month, uint8_t *day, uint8_t *weekday);
 bool clockUTCDateTimeToEpoch(int year, int month, int day, int hour, int minute, int second, uint32_t *epoch);
-bool clockSetEpoch(uint32_t epoch);
+bool clockSetEpoch(uint32_t epoch, uint32_t microseconds = 0, bool fromStation = false);
+// Whether a longwave time station set the clock last
+bool clockFromStation();
 void clockReset();
 void clockTimeSynchronized();
 bool clockUpdate();

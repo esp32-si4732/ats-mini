@@ -9,6 +9,9 @@ class SI4735_fixed: public SI4735
     uint8_t nextStationNameSegment = 0;
     uint16_t radioTextSegments = 0;
     uint8_t radioTextVersion = 0;
+    void (*endLoan)() = nullptr;
+
+    void reclaim() { if(endLoan) endLoan(); }
 
     void resetRadioText(uint8_t flag = 0, uint8_t version = 0)
     {
@@ -59,6 +62,29 @@ class SI4735_fixed: public SI4735
     }
 
   public:
+    // While the chip is lent, only rawExchange() may reach it. A change of the
+    // reception first calls `end`, which has to give the chip back with
+    // lend(nullptr) and to select the band. Signal quality and frequency stay
+    // as they were read last. Volume and mute are left for that band selection.
+    void lend(void (*end)()) { endLoan = end; }
+
+    void getCurrentReceivedSignalQuality() { if(!endLoan) SI4735::getCurrentReceivedSignalQuality(); }
+    uint16_t getFrequency() { return endLoan ? currentWorkFrequency : SI4735::getFrequency(); }
+    void setVolume(uint8_t level) { if(!endLoan) SI4735::setVolume(level); }
+    void setAudioMute(bool off) { if(!endLoan) SI4735::setAudioMute(off); }
+
+    void setFmBandwidth(uint8_t value) { reclaim(); SI4735::setFmBandwidth(value); }
+    void setBandwidth(uint8_t filter, uint8_t lineFilter) { reclaim(); SI4735::setBandwidth(filter, lineFilter); }
+    void setSSBAudioBandwidth(uint8_t value) { reclaim(); SI4735::setSSBAudioBandwidth(value); }
+    void setSSBSidebandCutoffFilter(uint8_t value) { reclaim(); SI4735::setSSBSidebandCutoffFilter(value); }
+    void setSSBAutomaticVolumeControl(uint8_t value) { reclaim(); SI4735::setSSBAutomaticVolumeControl(value); }
+    void setAvcAmMaxGain(uint8_t gain) { reclaim(); SI4735::setAvcAmMaxGain(gain); }
+    void setAutomaticGainControl(uint8_t disable, uint8_t index) { reclaim(); SI4735::setAutomaticGainControl(disable, index); }
+    void setAmSoftMuteMaxAttenuation(uint8_t value) { reclaim(); SI4735::setAmSoftMuteMaxAttenuation(value); }
+    void setFMDeEmphasis(uint8_t value) { reclaim(); SI4735::setFMDeEmphasis(value); }
+    void setSeekFmSpacing(uint16_t spacing) { reclaim(); SI4735::setSeekFmSpacing(spacing); }
+    void setSeekAmSpacing(uint16_t spacing) { reclaim(); SI4735::setSeekAmSpacing(spacing); }
+
     bool pollTuneStatus(bool cancel = false)
     {
       bool complete = !cancel && (getInterruptStatus().raw & 0x01);
@@ -109,6 +135,7 @@ class SI4735_fixed: public SI4735
 
     void setRdsConfig(uint8_t RDSEN, uint8_t BLETHA, uint8_t BLETHB, uint8_t BLETHC, uint8_t BLETHD)
     {
+      reclaim();
       // The base method calls its own non-virtual RdsInit().
       SI4735::setRdsConfig(RDSEN, BLETHA, BLETHB, BLETHC, BLETHD);
       nextStationNameSegment = 0;
@@ -261,6 +288,7 @@ class SI4735_fixed: public SI4735
     // moving every blend threshold beyond reach, which pins the audio to mono
     void setFmStereoOff()
     {
+      reclaim();
       setFmBlendRssiStereoThreshold(127);
       setFmBLendRssiMonoThreshold(127);
       setFmBlendSnrStereoThreshold(127);
@@ -273,6 +301,7 @@ class SI4735_fixed: public SI4735
     // the blend thresholds the chip starts up with, see AN332
     void setFmStereoOn()
     {
+      reclaim();
       setFmBlendRssiStereoThreshold(49);
       setFmBLendRssiMonoThreshold(30);
       setFmBlendSnrStereoThreshold(27);
@@ -396,7 +425,36 @@ class SI4735_fixed: public SI4735
       return true;
     }
 
+    // Send a command and read `length` bytes, status first. The chip must have
+    // ended the command before. False when it is not ready within
+    // RAW_CTS_TIMEOUT_US or the bus fails.
+    bool rawExchange(const uint8_t *command, size_t size, uint8_t *response, size_t length)
+    {
+      Wire.beginTransmission(deviceAddress);
+      size_t queued = Wire.write(command, size);
+      if(Wire.endTransmission() || queued != size) return false;
+      uint32_t started = micros();
+      do
+      {
+        if(Wire.requestFrom(deviceAddress, length) != length) continue;
+        for(size_t i = 0; i < length; i++) response[i] = Wire.read();
+        if(response[0] & 0x80) return true;
+      } while(micros() - started < RAW_CTS_TIMEOUT_US);
+      return false;
+    }
+
+    // Reset and power up the chip as at boot, and forget its mode, so that the
+    // next band selection sets it up again.
+    void restart(uint8_t resetPin, uint8_t function)
+    {
+      setup(resetPin, function);
+      lastMode = 0xFF;
+      currentSsbStatus = 0;
+    }
+
   private:
+    static constexpr uint32_t RAW_CTS_TIMEOUT_US = 300000;
+
     bool transferPatch(const uint8_t *content, size_t size)
     {
       const uint32_t cpuMHz = getCpuFrequencyMhz();

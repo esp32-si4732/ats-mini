@@ -83,6 +83,7 @@ void offTimerTick()
 
 // Time
 static bool clockHasBeenSet = false;
+static bool clockStationSet = false;
 
 // Status is owned by the main task, including updates from network operations.
 char statusLines[2][96];
@@ -399,7 +400,13 @@ bool clockUTCDateTimeToEpoch(int year, int month, int day, int hour, int minute,
 void clockTimeSynchronized()
 {
   clockHasBeenSet = true;
+  clockStationSet = false;
   identifyFrequency(currentFrequency);
+}
+
+bool clockFromStation()
+{
+  return(clockHasBeenSet && clockStationSet);
 }
 
 void clockReset()
@@ -419,14 +426,15 @@ bool clockUpdate()
   return(true);
 }
 
-bool clockSetEpoch(uint32_t epoch)
+bool clockSetEpoch(uint32_t epoch, uint32_t microseconds, bool fromStation)
 {
   time_t now = epoch;
   bool changed = !clockHasBeenSet || time(NULL) / 60 != now / 60;
-  struct timeval tv = { now, 0 };
+  struct timeval tv = { now, (suseconds_t)microseconds };
 
   if(settimeofday(&tv, NULL)) return(false);
   clockHasBeenSet = true;
+  clockStationSet = fromStation;
 
   if(changed)
     identifyFrequency(currentFrequency);
