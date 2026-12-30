@@ -7,6 +7,8 @@ Remote control has two parts:
 
 The receiver currently supports three transports: **USB Serial**, **TCP over Wi-Fi**, and **Bluetooth Low Energy**. Available protocols are **Ad hoc**, **Kenwood TS-2000 CAT**, **FM-DX**, and **Bluetooth HID**.
 
+While [Time Signals](manual.md#time-signals) is open, commands are refused and reports pause. Ad hoc answers `Error: Time Signals is open`, CAT answers `?;`, and FM-DX does not answer. Bluetooth HID and the ad hoc commands for the encoder and screenshots still work.
+
 ## Transports
 
 ### USB Serial

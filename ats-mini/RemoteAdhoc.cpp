@@ -256,6 +256,11 @@ void remoteAdhocTimeout(Stream& stream, const FramerState& input)
     remoteShowError(stream, "Command timed out; send CR or LF to resume");
 }
 
+void remoteAdhocBusy(Stream& stream)
+{
+  remoteShowError(stream, "Time Signals is open");
+}
+
 void remoteAdhocOverflow(Stream& stream)
 {
   remoteShowError(stream, "Command is too long");

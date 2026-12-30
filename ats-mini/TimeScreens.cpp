@@ -626,7 +626,6 @@ void timeScreensOpen()
 
   memset(receivedAt, 0, sizeof(receivedAt));
   isOpen = true;
-  rx.lend(timeScreensClose);
   view = VIEW_MAP;
   currentCmd = CMD_TIMESIGNALS;
 
@@ -634,12 +633,15 @@ void timeScreensOpen()
   selected = TIME_MSF;
 }
 
+bool timeScreensOpened()
+{
+  return isOpen;
+}
+
 void timeScreensClose()
 {
   if(!isOpen) return;
-  // Stopping retunes the radio, which gets here again.
   isOpen = false;
-  rx.lend(nullptr);
   if(currentCmd == CMD_TIMESIGNALS) currentCmd = CMD_NONE;
   timeSignalsStop();
 }

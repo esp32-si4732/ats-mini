@@ -480,8 +480,6 @@ void useBand(Band *band)
 //
 bool updateFrequency(int64_t newFreq, bool wrap)
 {
-  timeScreensClose();
-
   Band *band = getCurrentBand();
   if(newFreq < band->minimumFreq)
   {
@@ -541,7 +539,6 @@ void showFrequencySeek(uint16_t freq)
 bool seekStation(bool up)
 {
   if(currentMode != FM && currentMode != AM) return false;
-  timeScreensClose();
   muteOn(MUTE_TEMP, true);
   clearStationInfo();
   rssi = snr = 0;
@@ -795,7 +792,8 @@ void loop()
 {
   webScreenshotTick();
   offTimerTick();
-  bool needRedraw = false;
+  // Before any input, which must reach the radio only when Time Signals has ended
+  bool needRedraw = timeScreensTick();
   uint32_t encCounts = consumeEncoderCounts();
   int16_t encCount = (int16_t)(encCounts & 0xFFFF);
   int16_t encCountAccel = (int16_t)(encCounts >> 16);
@@ -843,7 +841,6 @@ void loop()
   }
 
   // The receiver chip and the display are in use, keep the radio functions off them
-  needRedraw |= timeScreensTick();
   const bool timeSignals = currentCmd == CMD_TIMESIGNALS;
 
   // Display sleep timeout

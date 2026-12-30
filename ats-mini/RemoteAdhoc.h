@@ -16,6 +16,7 @@ void remoteAdhocTick(Stream& stream, AdhocState& state);
 void remoteAdhocEcho(Stream& stream, const FramerState& input, uint8_t byte);
 // Inspect timeout input before the session discards it.
 void remoteAdhocTimeout(Stream& stream, const FramerState& input);
+void remoteAdhocBusy(Stream& stream);
 void remoteAdhocOverflow(Stream& stream);
 
 #endif

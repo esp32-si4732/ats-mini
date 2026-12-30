@@ -11,6 +11,7 @@
 #include "BleMode.h"
 #include "Ota.h"
 #include "Patches.h"
+#include "TimeScreens.h"
 #include "PageTemplate.h"
 #include "PageCommon.h"
 #include "PageStatus.h"
@@ -156,6 +157,8 @@ void webScreenshotTick()
 bool webTick()
 {
   otaTick();
+  // The other operations can use the receiver chip, and wait until it is free.
+  if(timeScreensOpened()) return false;
   bool redraw = patchesTick();
   std::unique_lock<std::mutex> lock(configSettings.mutex);
   if(configSettings.pending)
