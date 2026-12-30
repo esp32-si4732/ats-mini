@@ -70,6 +70,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 
 * **Brightness** - Display brightness level (10...255). The minimal one draws about 80mA of the battery power, the default one about 100mA, the max level about 120mA.
 * **Date/Time** - Set the UTC date and time with the encoder. Click to select the next field, or short press to set the clock and close the menu. A timeout closes the menu without changing the clock.
+* **Time Signals** - Set the clock from a longwave time station, without Wi-Fi. See [Time Signals](#time-signals).
 * **UTC Offset** - Affects the displayed date and time. Please note that automatic DST transitions are not supported; the offset needs to be adjusted manually.
 * **Sleep Timer** - Automatic sleep interval in seconds (Off - disabled).
 * **Sleep Mode** - Locked - lock the encoder rotation during sleep; Unlocked - allow the selected dial function while the screen is off; CPU Sleep - the maximum power saving mode. With the display being on, default brightness, and Wi-Fi the power consumption is about 170mA, without Wi-Fi 100mA, Locked/Unlocked modes draw about 70mA, CPU sleep mode draws about 40mA.
@@ -170,12 +171,47 @@ Missing modes use Default; FM is unaffected. To replace patches in the active se
 
 To remove a patch set, check **Delete set** and click **Save**. Deletion takes priority over any selected upload.
 
+## Time Signals
+
+Time Signals sets the receiver's clock from longwave time stations in Europe, North America and East Asia, for places without Wi-Fi. Open **Settings → Time Signals**, wait until a station's time has come in, open that station and click **Set clock**. Receiving takes one to two minutes, longer with a weak signal (up to six minutes for RBU), and works best at night with an antenna suited to longwave. The receiver tries the stations of Europe and those of America and Asia in turn, two minutes each, or six when it hears a station. It stays with a group whose times come in and starts with it the next time. While Time Signals is open, the receiver is silent and **Sleep Timer** does not turn the display off. With the display off, receiving goes on. **CPU Sleep** returns to the radio, and so does a [remote](remote.md) command or a web setting that changes the reception.
+
+| Station | Place                | Frequency | Also shows                                     |
+|---------|----------------------|-----------|------------------------------------------------|
+| MSF     | Anthorn, UK          | 60 kHz    | UT1, clock change                              |
+| ALS162  | Allouis, France      | 162 kHz   | Public holiday today or tomorrow, clock change |
+| DCF77   | Mainflingen, Germany | 77.5 kHz  | Transmitter state, clock change                |
+| RBU     | Taldom, Russia       | 66.67 kHz | UT1                                            |
+| WWVB    | Fort Collins, USA    | 60 kHz    | US summer or winter time                       |
+| JJY     | Fukushima, Japan     | 40 kHz    | Planned outages                                |
+| JJY     | Kyushu, Japan        | 60 kHz    | Planned outages                                |
+| BPC     | Shangqiu, China      | 68.5 kHz  |                                                |
+
+UT1 is time by the Earth's rotation. The stations send its difference from UTC.
+
+### Map and list
+
+* Rotate the encoder clockwise to go from station to station, from west to east. The selected one is shown below the map, with its time in the receiver's local time (see **UTC Offset** in the [Settings menu](#settings-menu)).
+* A white dot is a station whose time has been received, a grey dot one whose time has not. Each second, a ripple spreads from every station that can be heard.
+* Light land has day, dark land has night.
+* The signal bars show how well a station is received. A single grey bar is too weak to read the time. Until the first time comes in, the line at the top fills with the minute being received.
+* **List** at the top shows all stations side by side, **Map** goes back to the map.
+* The small clock at the top is the receiver's own. It turns from grey to white when it has been set from a station.
+* Click **Time Signals** at the top to return to the radio.
+
+### Station page
+
+Click a station to open its page. It shows the time and date as the station sends them, the signal level, and the code of the present minute, second by second. In the hour before summer time begins or ends, MSF, ALS162 and DCF77 announce the clock change. JJY announces when it will be off the air and for how long. **Planned outage** is shown when it then cannot be received.
+
+* The time runs on when the station can no longer be received, for an hour at most.
+* **Set clock** appears when the time has been received. Click it to set the receiver's clock. **UTC Offset** stays as it is.
+* Click the station's name at the top to go back.
+
 ## Schedule
 
 The receiver can download the [EiBi](http://eibispace.de/dx/eibi.txt) shortwave schedule and use it to display broadcasting stations, allowing you to quickly tune to them. Here’s how it works:
 
 * The schedule only needs to be downloaded once via [Wi-Fi](#wi-fi). It will be stored in the receiver's flash memory so it doesn't need to be fetched every time the device powers on.
-* To display scheduled stations correctly, the receiver’s clock must be set. You can set the UTC date/time from the Settings menu or the configuration web page, or configure a Wi-Fi internet connection and use Sync Only mode for NTP synchronization. The UTC offset setting doesn’t affect the schedule. A less reliable alternative is to use RDS CT, but this requires finding a station that broadcasts UTC time (not local time).
+* To display scheduled stations correctly, the receiver’s clock must be set. You can set the UTC date/time from the Settings menu or the configuration web page, receive it from a [time station](#time-signals), or configure a Wi-Fi internet connection and use Sync Only mode for NTP synchronization. The UTC offset setting doesn’t affect the schedule. A less reliable alternative is to use RDS CT, but this requires finding a station that broadcasts UTC time (not local time).
 * Once set up, the receiver will display station names currently broadcasting on specific frequencies (only scheduled times are considered; days of the week are ignored for now).
 * You can quickly jump between stations using the Seek mode (marked by a clock icon). To switch between modes, short press the encoder while in Seek mode.
 

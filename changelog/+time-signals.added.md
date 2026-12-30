@@ -1,0 +1,1 @@
+Settings → Time Signals sets the clock from the longwave time stations MSF, ALS162, DCF77, RBU, WWVB, JJY and BPC, for places without Wi-Fi. See the [manual](https://esp32-si4732.github.io/ats-mini/manual.html#time-signals).
